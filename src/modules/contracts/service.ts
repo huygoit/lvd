@@ -10,9 +10,18 @@ import { contractKindLabel, scopeKindLabel } from "@/modules/contracts/labels";
 import { linePretax, placementError, sumLeaves, type ScopeLine } from "@/modules/contracts/money";
 import { currentQuantity, fabricationOver } from "@/modules/contracts/quantity";
 import { isYmd, todayYmd } from "@/shared/lib/dates";
+import {
+  apGiaTriVaoNoiDung,
+  chuanNoiDungHopDong,
+  dongGiaTriHienThi,
+  seedContractContent,
+  type ContractContent,
+} from "@/modules/contracts/document";
+import { applyTax } from "@/modules/quotations/calc";
+import { chuanDotThanhToan } from "@/modules/quotations/document";
 
 const include = {
-  project: { select: { id: true, code: true, name: true, ownerId: true } },
+  project: { select: { id: true, code: true, name: true, ownerId: true, vatPercent: true } },
   customer: { select: { id: true, code: true, name: true } },
   quotationVersion: { select: { id: true, number: true, quotation: { select: { id: true, code: true } } } },
   lines: { orderBy: { sortOrder: "asc" as const } },
@@ -20,6 +29,12 @@ const include = {
   payments: { orderBy: { sortOrder: "asc" as const } },
   changes: { orderBy: { createdAt: "asc" as const } },
 } satisfies Prisma.ContractInclude;
+
+/** VAT trên công trình → taxBps cho applyTax. null = chưa chốt (không tính thuế). */
+function taxBpsTuCongTrinh(vatPercent: number | null | undefined) {
+  if (vatPercent === null || vatPercent === undefined) return -1;
+  return Math.round(Number(vatPercent)) * 100;
+}
 
 type ContractRow = Prisma.ContractGetPayload<{ include: typeof include }>;
 
@@ -97,6 +112,7 @@ export function presentContract(user: User, row: ContractRow) {
     executionStatus: row.executionStatus,
     ownerId: row.ownerId,
     revision: row.revision,
+    content: chuanNoiDungHopDong(row.contentJson),
     canSeeAdmin: admin,
     // Giữ cấu trúc cũ cho API phụ (phạm vi / mốc) — UI chính không dùng.
     lines: row.lines.map((line) => mapLine(line, admin, effectiveDeltas)),
@@ -165,7 +181,11 @@ export async function listContracts(user: User, filters: { q?: string; projectId
 }
 
 export async function getContract(user: User, id: string) {
-  return presentContract(user, await load(user, id));
+  const row = await load(user, id);
+  const presented = presentContract(user, row);
+  // Luôn chạy ensure: vá snapshot thiếu + đổ lại 3 dòng giá trị từ báo giá nếu trống.
+  presented.content = await ensureContractContent(user, id);
+  return presented;
 }
 
 export async function createContract(
@@ -234,14 +254,66 @@ export async function createFromQuotation(
   if (version.contract) return prisma.contract.findUniqueOrThrow({ where: { id: version.contract.id } });
   assertOwn(user, "projects.view", "projects.view.assigned", version.ownerId);
 
-  const { areaFromSizeMilli } = await import("@/modules/quotations/calc");
+  const { areaFromSizeMilli, normalizeAccessories } = await import("@/modules/quotations/calc");
   const ngay = todayYmd(now);
+  const pretax = version.items
+    .filter((item) => item.calcMethod !== "nhom")
+    .reduce((sum, item) => sum + Number(item.pretax), 0);
+  // Thuế GTGT lấy từ công trình, không lấy taxBps báo giá.
+  const congTrinh = await prisma.project.findUnique({
+    where: { id: version.quotation.projectId },
+    select: { vatPercent: true, name: true, location: true },
+  });
+  const totals = applyTax(pretax, taxBpsTuCongTrinh(congTrinh?.vatPercent));
+  const bank = await prisma.companyBankAccount.findFirst({
+    where: { profileId: "mac-dinh" },
+    orderBy: { sortOrder: "asc" },
+  });
+  const profile = await prisma.companyProfile.findUnique({ where: { id: "mac-dinh" } });
+  const bankLine = bank
+    ? [bank.accountNumber, bank.bankName, bank.branch].filter(Boolean).join(" — ")
+    : "";
 
   return prisma.$transaction(async (tx) => {
     const again = await tx.contract.findUnique({ where: { quotationVersionId: version.id } });
     if (again) return again;
     const code = await nextCode(tx, "HD", now);
     const name = (opts.name ?? "").trim() || version.title.trim() || `Hợp đồng ${version.projectName || code}`;
+    const content = seedContractContent({
+      code,
+      name,
+      signedOn: signedOn || ngay,
+      customer: {
+        name: version.customerName,
+        address: version.customerAddress,
+        taxCode: version.customerTaxCode,
+        phone: version.customerPhone,
+        representativeName: version.customerRepresentativeName,
+        representativeTitle: version.customerRepresentativeTitle,
+      },
+      company: {
+        name: version.companyName || profile?.name || "",
+        address: version.companyAddress || profile?.address || "",
+        taxCode: version.companyTaxCode || profile?.taxCode || "",
+        phone: version.companyPhone || profile?.phone || "",
+        email: version.companyEmail || profile?.email || "",
+        representativeName: version.representativeName || profile?.representativeName || "",
+        representativeTitle: version.representativeTitle || profile?.representativeTitle || "",
+        fieldLine: profile?.fieldLine || "",
+        bankLine,
+      },
+      project: {
+        name: congTrinh?.name || version.projectName,
+        location: congTrinh?.location || version.projectLocation,
+      },
+      pretax: totals.pretax,
+      taxAmount: totals.tax,
+      posttax: totals.posttax,
+      taxPercent: totals.retail ? null : totals.taxBps / 100,
+      retail: totals.retail,
+      paymentMilestones: chuanDotThanhToan(version.paymentMilestones),
+      warrantyMonths: version.warrantyMonths,
+    });
     const contract = await tx.contract.create({
       data: {
         code,
@@ -253,6 +325,7 @@ export async function createFromQuotation(
         signedOn: signedOn || null,
         signStatus: signedOn ? "da_ky" : "chua_ky",
         ownerId: user.id,
+        contentJson: content,
       },
     });
 
@@ -273,7 +346,6 @@ export async function createFromQuotation(
     }
 
     // Chuyển hạng mục báo giá → hạng mục công trình (kèm kích thước + phụ kiện).
-    const { normalizeAccessories } = await import("@/modules/quotations/calc");
     const cuoi = await tx.projectItem.findFirst({
       where: { projectId: version.quotation.projectId },
       orderBy: { sortOrder: "desc" },
@@ -330,10 +402,13 @@ export async function updateContract(user: User, id: string, body: Record<string
   const name = String(body.name ?? current.name).trim() || current.name;
   const signedOnRaw = body.signedOn === undefined ? current.signedOn ?? "" : String(body.signedOn ?? "").trim();
   if (signedOnRaw && !isYmd(signedOnRaw)) throw new AppError("Ngày ký không hợp lệ.", 400);
+  const content = body.content !== undefined ? chuanNoiDungHopDong(body.content) : null;
+  if (body.content !== undefined && !content) throw new AppError("Nội dung hợp đồng không hợp lệ.", 400);
   const data: Prisma.ContractUpdateManyMutationInput = {
     name,
     signedOn: signedOnRaw || null,
     revision: { increment: 1 },
+    ...(content ? { contentJson: content } : {}),
   };
   if (signedOnRaw) {
     data.signStatus = "da_ky";
@@ -342,6 +417,131 @@ export async function updateContract(user: User, id: string, body: Record<string
   if (updated.count === 0) throw new AppError("Hợp đồng vừa được cập nhật. Hãy tải lại.", 409);
   await prisma.auditLog.create({ data: { actorId: user.id, action: "sua", entityType: "hop_dong", entityId: id, summary: `Cập nhật ${current.code}` } });
   return getContract(user, id);
+}
+
+/**
+ * Tiền hàng từ báo giá + thuế GTGT từ công trình (project.vatPercent).
+ */
+async function tongTienHopDong(
+  quotationVersionId: string | null | undefined,
+  vatPercentCongTrinh: number | null | undefined,
+) {
+  if (!quotationVersionId) return null;
+  const version = await prisma.quotationVersion.findUnique({
+    where: { id: quotationVersionId },
+    include: { items: true },
+  });
+  if (!version) return null;
+  const pretax = version.items
+    .filter((item) => item.calcMethod !== "nhom")
+    .reduce((sum, item) => sum + Number(item.pretax), 0);
+  const totals = applyTax(pretax, taxBpsTuCongTrinh(vatPercentCongTrinh));
+  return {
+    version,
+    totals,
+    taxPercent: totals.retail ? null : totals.taxBps / 100,
+  };
+}
+
+/** Bổ sung nội dung HĐ; giá trị + VAT luôn bám báo giá (tiền) và công trình (thuế). */
+export async function ensureContractContent(user: User, id: string): Promise<ContractContent> {
+  const row = await load(user, id);
+  const existing = chuanNoiDungHopDong(row.contentJson);
+  const baoGia = await tongTienHopDong(row.quotationVersionId, row.project.vatPercent);
+
+  if (existing && (existing.so_hd || existing.noi_dung_hd || existing.paymentTerms.length)) {
+    // Có tiền từ BG → luôn cập nhật lại 3 dòng (VAT theo công trình).
+    if (baoGia && baoGia.totals.pretax > 0) {
+      const filled = apGiaTriVaoNoiDung(existing, {
+        pretax: baoGia.totals.pretax,
+        tax: baoGia.totals.tax,
+        posttax: baoGia.totals.posttax,
+        taxPercent: baoGia.taxPercent,
+        retail: baoGia.totals.retail,
+      });
+      if (
+        filled.gia_tri_truoc_thue !== existing.gia_tri_truoc_thue ||
+        filled.thue_gtgt !== existing.thue_gtgt ||
+        filled.gia_tri_sau_thue !== existing.gia_tri_sau_thue ||
+        filled.thue_phan_tram !== existing.thue_phan_tram ||
+        filled.gia_ban_le !== existing.gia_ban_le ||
+        filled.dong_gia_tri_1 !== existing.dong_gia_tri_1 ||
+        filled.dong_gia_tri_2 !== existing.dong_gia_tri_2 ||
+        filled.dong_gia_tri_3 !== existing.dong_gia_tri_3
+      ) {
+        await prisma.contract.update({ where: { id: row.id }, data: { contentJson: filled } });
+        return filled;
+      }
+      return filled;
+    }
+    // Không BG: nếu đã có trước thuế thì tính lại thuế theo công trình.
+    if (existing.gia_tri_truoc_thue > 0) {
+      const totals = applyTax(existing.gia_tri_truoc_thue, taxBpsTuCongTrinh(row.project.vatPercent));
+      const filled = apGiaTriVaoNoiDung(existing, {
+        pretax: totals.pretax,
+        tax: totals.tax,
+        posttax: totals.posttax,
+        taxPercent: totals.retail ? null : totals.taxBps / 100,
+        retail: totals.retail,
+      });
+      if (
+        filled.dong_gia_tri_2 !== existing.dong_gia_tri_2 ||
+        filled.dong_gia_tri_3 !== existing.dong_gia_tri_3 ||
+        filled.thue_gtgt !== existing.thue_gtgt
+      ) {
+        await prisma.contract.update({ where: { id: row.id }, data: { contentJson: filled } });
+        return filled;
+      }
+    }
+    return existing;
+  }
+
+  const version = baoGia?.version ?? null;
+  const profile = await prisma.companyProfile.findUnique({ where: { id: "mac-dinh" } });
+  const bank = await prisma.companyBankAccount.findFirst({
+    where: { profileId: "mac-dinh" },
+    orderBy: { sortOrder: "asc" },
+  });
+  const bankLine = bank
+    ? [bank.accountNumber, bank.bankName, bank.branch].filter(Boolean).join(" — ")
+    : "";
+  const totals = baoGia?.totals ?? applyTax(0, taxBpsTuCongTrinh(row.project.vatPercent));
+  const content = seedContractContent({
+    code: row.code,
+    name: row.name,
+    signedOn: row.signedOn,
+    customer: {
+      name: version?.customerName || row.customer.name,
+      address: version?.customerAddress || "",
+      taxCode: version?.customerTaxCode || "",
+      phone: version?.customerPhone || "",
+      representativeName: version?.customerRepresentativeName || "",
+      representativeTitle: version?.customerRepresentativeTitle || "",
+    },
+    company: {
+      name: version?.companyName || profile?.name || "",
+      address: version?.companyAddress || profile?.address || "",
+      taxCode: version?.companyTaxCode || profile?.taxCode || "",
+      phone: version?.companyPhone || profile?.phone || "",
+      email: version?.companyEmail || profile?.email || "",
+      representativeName: version?.representativeName || profile?.representativeName || "",
+      representativeTitle: version?.representativeTitle || profile?.representativeTitle || "",
+      fieldLine: profile?.fieldLine || "",
+      bankLine,
+    },
+    project: {
+      name: version?.projectName || row.project.name,
+      location: version?.projectLocation || "",
+    },
+    pretax: totals.pretax,
+    taxAmount: totals.tax,
+    posttax: totals.posttax,
+    taxPercent: totals.retail ? null : totals.taxBps / 100,
+    retail: totals.retail,
+    paymentMilestones: chuanDotThanhToan(version?.paymentMilestones),
+  });
+  await prisma.contract.update({ where: { id: row.id }, data: { contentJson: content } });
+  return content;
 }
 
 export async function addLine(user: User, id: string, body: Record<string, unknown>) {
@@ -425,23 +625,10 @@ export async function addMilestone(user: User, id: string, body: Record<string, 
   return getContract(user, id);
 }
 
+/** Thêm đợt thu vận hành (độc lập điều khoản HĐ). Giữ API cũ trả về cả hợp đồng. */
 export async function addPayment(user: User, id: string, body: Record<string, unknown>) {
-  assertAny(user, ["contracts.update", "contracts.create"]);
-  const current = await load(user, id);
-  if (frozen(current)) throw new AppError("Không ghi đè lịch thanh toán đã đi cùng hợp đồng ký. Lập đề xuất nếu cần điều chỉnh.", 400);
-  const name = String(body.name ?? "").trim();
-  if (!name) throw new AppError("Cần tên đợt thanh toán.", 400);
-  await prisma.contractPayment.create({
-    data: {
-      contractId: id,
-      name,
-      basis: String(body.basis ?? "chua_xac_nhan"),
-      amount: optionalInt(body.amount, "Số tiền đợt"),
-      percentBps: optionalInt(body.percentBps, "Tỷ lệ"),
-      note: String(body.note ?? "Kế hoạch thu, chưa phải tiền đã thu."),
-      sortOrder: current.payments.length + 1,
-    },
-  });
+  const { createContractPayment } = await import("@/modules/contracts/payments");
+  await createContractPayment(user, id, body);
   return getContract(user, id);
 }
 

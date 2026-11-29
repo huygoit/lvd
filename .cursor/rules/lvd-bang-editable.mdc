@@ -1,0 +1,40 @@
+---
+description: Chuẩn căn hàng bảng editable — header/value thẳng cột, chữ trái số phải
+globs: **/*.{tsx,jsx}
+alwaysApply: true
+---
+
+# Bảng editable: căn hàng header ↔ value
+
+Nhắc nhiều lần: **padding trong input làm lệch tiêu đề và giá trị**. Không được tái phạm.
+
+## Bắt buộc
+
+1. **Chữ canh trái, số/%/tiền canh phải** — cả `th` và ô value cùng chiều.
+2. **Header và value cùng mép chữ**: dùng chung `px-2` trên `th` và trên `input`/`select`/`textarea`.
+3. **`td` / `th` chứa input: `p-0`**. Không `px-2` trên `td` rồi lại `px-0`/`px-3` trên input — dễ lệch.
+4. **Không dùng `inputClass` / `selectClass` trong ô bảng**. Chúng có `px-3` → lệch so với header `px-2`. Dùng:
+   - `tableCellInputClass` / `tableCellInputRightClass`
+   - `tableHeadClass` / `tableHeadRightClass`
+   - `tableCellPadClass` (cho `td`)
+   từ `@/shared/components/controls`.
+5. Số tiền trong ô: `formatCount` (vi-VN), `tabular-nums`, canh phải.
+6. Giá trị chỉ-đọc trong cột số: cùng `px-2` + `text-right tabular-nums` như input.
+
+## Mẫu đúng
+
+```tsx
+<th className={tableHeadRightClass}>Số tiền</th>
+<td className={tableCellPadClass}>
+  <input className={tableCellInputRightClass} value={formatCount(amount)} />
+</td>
+```
+
+## Mẫu sai
+
+```tsx
+// ❌ td có padding + inputClass (px-3) → lệch header
+<td className="px-2">
+  <input className={inputClass} />
+</td>
+```

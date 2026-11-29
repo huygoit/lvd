@@ -23,6 +23,7 @@ export const routes = {
   quoteCategories: "/cai-dat/hang-muc",
   quoteStandard: "/cai-dat/tieu-chuan-bao-gia",
   quoteTemplate: "/cai-dat/bieu-mau-bao-gia",
+  contractTemplate: "/cai-dat/bieu-mau-hop-dong",
   jobTitles: "/cai-dat/chuc-danh",
   departments: "/cai-dat/phong-ban",
   positions: "/cai-dat/chuc-vu",

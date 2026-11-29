@@ -712,6 +712,24 @@ model QuoteTemplate {
   updatedAt  DateTime @updatedAt
 }
 
+// Biểu mẫu Excel hợp đồng — quét {{bien}} để sinh field form động.
+model ContractTemplate {
+  id         String   @id @default(cuid())
+  name       String
+  fileName   String
+  storedName String
+  /// Sheet nội dung chính (vd: Hợp đồng kinh tế).
+  sheetName  String   @default("Hợp đồng kinh tế")
+  /// thi_cong | mua_ban | mau_khach
+  kind       String   @default("thi_cong")
+  active     Boolean  @default(false)
+  note       String   @default("")
+  /// Catalog biến đã quét: [{ key, label, cell, input }].
+  varsJson   Json     @default("[]")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
 model JobTitle {
   id        String   @id @default(cuid())
   name      String   @unique
@@ -761,6 +779,8 @@ model Contract {
   signStatus         String             @default("chua_ky")
   effectStatus       String             @default("chua_hieu_luc")
   executionStatus    String             @default("chua_trien_khai")
+  /// Snapshot nội dung HĐ kinh tế (biến mẫu Excel + đợt thanh toán).
+  contentJson        Json               @default("{}")
   ownerId            String
   revision           Int                @default(1)
   createdAt          DateTime           @default(now())
@@ -812,18 +832,41 @@ model ContractMilestone {
   @@index([contractId])
 }
 
+/// Đợt thanh toán vận hành theo HĐ (độc lập điều khoản in trên mẫu).
 model ContractPayment {
-  id         String   @id @default(cuid())
-  contractId String
-  contract   Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  name       String
-  basis      String   @default("chua_xac_nhan")
-  amount     Int?
-  percentBps Int?
-  note       String   @default("")
-  sortOrder  Int
+  id           String                @id @default(cuid())
+  contractId   String
+  contract     Contract              @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  /// Nội dung / diễn giải đợt (vd. tạm ứng, quyết toán).
+  name         String
+  /// % 0–100 (không phải basis point).
+  percent      Int?
+  amount       Int?
+  /// Biểu mẫu: de_nghi_tam_ung | de_nghi_thanh_toan | khac.
+  formTemplate String                @default("de_nghi_tam_ung")
+  /// chua_thu | dang_xu_ly | da_thu | huy.
+  status       String                @default("chua_thu")
+  note         String                @default("")
+  sortOrder    Int
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  files        ContractPaymentFile[]
 
   @@index([contractId])
+}
+
+model ContractPaymentFile {
+  id         String          @id @default(cuid())
+  paymentId  String
+  payment    ContractPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  fileName   String
+  size       Int
+  kind       String          @default("pdf")
+  store      String          @default("may_chu")
+  storageKey String
+  createdAt  DateTime        @default(now())
+
+  @@index([paymentId])
 }
 
 model ContractChange {

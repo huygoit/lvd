@@ -16,6 +16,23 @@ export const buttonGhost = buttonVariants({ variant: "outline" });
 // Khung danh sách — đồng bộ với thẻ đơn đặt hàng (rounded-2xl + border-line).
 export const panelClass = "overflow-hidden rounded-2xl border border-line bg-white";
 
+/**
+ * Ô editable trong bảng: cùng padding với tiêu đề cột (px-2).
+ * Không dùng inputClass — inputClass có px-3 làm lệch header/value.
+ * Ô td/th: p-0; căn bằng class trên input/th, không nhồi padding ô ngoài.
+ */
+export const tableCellInputClass =
+  "box-border h-9 w-full rounded-md border border-transparent bg-transparent px-2 py-0 text-sm text-ink outline-none hover:border-line focus:border-primary focus:bg-white";
+
+export const tableCellInputRightClass = cn(tableCellInputClass, "text-right tabular-nums");
+
+export const tableHeadClass = "h-10 px-2 text-left align-middle text-sm font-medium text-muted";
+
+export const tableHeadRightClass = cn(tableHeadClass, "text-right tabular-nums");
+
+/** Ô td chứa input editable — bỏ padding, để input tự px-2. */
+export const tableCellPadClass = "p-0 align-middle";
+
 export function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
     <label className="block">

@@ -74,6 +74,12 @@ async function Content() {
             </TableRow>
             <TableRow>
               <TableCell>
+                <Link href={routes.contractTemplate} className="font-semibold text-primary">Mẫu hợp đồng (Excel)</Link>
+              </TableCell>
+              <TableCell className="whitespace-normal text-muted">File mẫu HĐ có {"{{bien}}"}. Biến mới tự sinh ô trên form HĐ; sửa câu chữ bằng cách nạp lại Excel.</TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell>
                 <Link href={routes.jobTitles} className="font-semibold text-primary">Chức danh</Link>
               </TableCell>
               <TableCell className="whitespace-normal text-muted">Gõ thẳng trên bảng chức danh của người đại diện và người liên hệ.</TableCell>

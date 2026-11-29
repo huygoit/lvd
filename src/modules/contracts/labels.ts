@@ -58,3 +58,22 @@ export const paymentBasisLabel = {
   gia_tri_hien_hanh: "Giá trị hiện hành",
   nghiem_thu: "Nghiệm thu",
 } as const;
+
+/** Biểu mẫu gắn đợt thu vận hành. */
+export const paymentFormTemplates = ["de_nghi_tam_ung", "de_nghi_thanh_toan", "khac"] as const;
+
+export const paymentFormTemplateLabel = {
+  de_nghi_tam_ung: "Đề nghị tạm ứng",
+  de_nghi_thanh_toan: "Đề nghị thanh toán",
+  khac: "Khác",
+} as const;
+
+/** Trạng thái thu thực tế của đợt. */
+export const paymentStatuses = ["chua_thu", "dang_xu_ly", "da_thu", "huy"] as const;
+
+export const paymentStatusLabel = {
+  chua_thu: "Chưa thu",
+  dang_xu_ly: "Đang xử lý",
+  da_thu: "Đã thu",
+  huy: "Hủy",
+} as const;

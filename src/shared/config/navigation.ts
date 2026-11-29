@@ -446,6 +446,15 @@ const groups: GroupDef[] = [
         caps: ["settings.manage"],
       },
       {
+        id: "bieu-mau-hop-dong",
+        label: "Mẫu hợp đồng",
+        icon: "file-spreadsheet",
+        href: routes.contractTemplate,
+        module: "system",
+        ready: true,
+        caps: ["settings.manage"],
+      },
+      {
         id: "vai-tro",
         label: "Vai trò và quyền",
         icon: "shield",
