@@ -68,15 +68,11 @@ async function Content() {
             </TableRow>
             <TableRow>
               <TableCell>
-                <Link href={routes.quoteTemplate} className="font-semibold text-primary">Mẫu báo giá (Excel)</Link>
+                <Link href={routes.templatesSettings} className="font-semibold text-primary">Cài đặt biểu mẫu</Link>
               </TableCell>
-              <TableCell className="whitespace-normal text-muted">File mẫu Excel, biến đơn / bảng dong[], chọn mẫu đang dùng và xem trước cách đổ.</TableCell>
-            </TableRow>
-            <TableRow>
-              <TableCell>
-                <Link href={routes.contractTemplate} className="font-semibold text-primary">Mẫu hợp đồng (Excel)</Link>
+              <TableCell className="whitespace-normal text-muted">
+                Gom mẫu báo giá, hợp đồng, đề nghị tạm ứng, biên bản bàn giao vật tư — một chỗ quản lý / tải về.
               </TableCell>
-              <TableCell className="whitespace-normal text-muted">File mẫu HĐ có {"{{bien}}"}. Biến mới tự sinh ô trên form HĐ; sửa câu chữ bằng cách nạp lại Excel.</TableCell>
             </TableRow>
             <TableRow>
               <TableCell>

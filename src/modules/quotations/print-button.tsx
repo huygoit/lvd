@@ -22,7 +22,7 @@ type Props = {
   allowApprove: boolean;
   /** Người lập hoặc người có quyền gửi/duyệt — thấy nút gửi sau khi đã duyệt. */
   allowSend: boolean;
-  /** Báo giá đã duyệt, chưa có HĐ — hiện Lập hợp đồng. */
+  /** Báo giá đã duyệt, chưa có HĐ — hiện Soạn hợp đồng. */
   allowCreateContract: boolean;
 };
 
@@ -152,23 +152,6 @@ export function PrintFooter({
     void ghiDaGui("email");
   }
 
-  async function lapHopDong() {
-    if (!window.confirm("Lập hợp đồng từ báo giá này? Hạng mục sẽ chuyển sang công trình.")) return;
-    setBusy(true);
-    setError("");
-    try {
-      await callApi(`/api/bao-gia/${quotationId}/hanh-dong`, {
-        method: "POST",
-        body: JSON.stringify({ action: "lap-hop-dong", versionId, revision: rev, kind: "thi_cong" }),
-      });
-      router.push("/hop-dong");
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Không lập được hợp đồng.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <div className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-[210mm] flex-col gap-2 px-4 py-3 sm:px-8">
@@ -210,14 +193,12 @@ export function PrintFooter({
               </>
             ) : null}
             {showCreate ? (
-              <button
-                type="button"
-                disabled={busy}
-                className="inline-flex h-10 items-center gap-2 rounded-[12px] bg-emerald-600 px-4 text-sm font-semibold text-white disabled:opacity-60"
-                onClick={() => void lapHopDong()}
+              <Link
+                href={`/hop-dong/moi?phien=${encodeURIComponent(versionId)}`}
+                className="inline-flex h-10 items-center gap-2 rounded-[12px] bg-emerald-600 px-4 text-sm font-semibold text-white"
               >
-                <FileSignature className="size-4" aria-hidden /> Lập hợp đồng
-              </button>
+                <FileSignature className="size-4" aria-hidden /> Soạn hợp đồng
+              </Link>
             ) : null}
             <button
               type="button"

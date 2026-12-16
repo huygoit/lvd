@@ -32,8 +32,8 @@ async function Content() {
   return (
     <div className="space-y-4">
       <div>
-        <Link href={routes.settings} className="text-sm font-medium text-primary">
-          Cài đặt
+        <Link href={routes.templatesSettings} className="text-sm font-medium text-primary">
+          Cài đặt biểu mẫu
         </Link>
         <h1 className="mt-1 text-2xl font-semibold text-ink">Mẫu báo giá (Excel)</h1>
         <p className="mt-1 max-w-3xl text-sm text-muted">

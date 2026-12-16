@@ -116,8 +116,8 @@ export const permissionGroups: PermissionGroup[] = [
     id: "tai-chinh",
     label: "Tài chính và báo cáo",
     items: [
-      { id: "finance.cashflow.view", label: "Xem dòng tiền" },
-      { id: "finance.receivables.view", label: "Xem công nợ phải thu" },
+      { id: "finance.cashflow.view", label: "Xem thu chi" },
+      { id: "finance.receivables.view", label: "Xem công nợ" },
       { id: "reports.view", label: "Xem báo cáo" },
     ],
   },

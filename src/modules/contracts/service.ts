@@ -117,7 +117,12 @@ export function presentContract(user: User, row: ContractRow) {
     // Giữ cấu trúc cũ cho API phụ (phạm vi / mốc) — UI chính không dùng.
     lines: row.lines.map((line) => mapLine(line, admin, effectiveDeltas)),
     milestones: row.milestones,
-    payments: row.payments.map((item) => ({ ...item, collected: null as null, source: "Kế hoạch thu." })),
+    payments: row.payments.map((item) => ({
+      ...item,
+      amount: item.amount === null ? null : Number(item.amount),
+      collected: null as null,
+      source: "Kế hoạch thu.",
+    })),
     changes: row.changes.map((item) => ({
       id: item.id,
       lineId: item.lineId,
@@ -345,7 +350,31 @@ export async function createFromQuotation(
       });
     }
 
-    // Chuyển hạng mục báo giá → hạng mục công trình (kèm kích thước + phụ kiện).
+    // Hạng mục báo giá → phạm vi HĐ (ContractLine) + hạng mục công trình.
+    let lineSort = 1;
+    for (const item of version.items) {
+      const laNhom = item.calcMethod === "nhom";
+      // Nhóm chỉ để nhóm UI báo giá — không đưa vào phạm vi gia công.
+      if (laNhom) continue;
+      await tx.contractLine.create({
+        data: {
+          contractId: contract.id,
+          kind: "ky_hieu",
+          code: item.positionCode || "",
+          name: item.name,
+          unit: item.unit || "bộ",
+          widthMm: item.widthMm,
+          heightMm: item.heightMm,
+          quantity: item.quantity || 0,
+          signedUnitPrice: Number(item.mainUnitPrice) || null,
+          taxBps: null,
+          sortOrder: lineSort,
+          note: item.note || `Từ báo giá ${version.quotation.code} v${version.number}`,
+        },
+      });
+      lineSort += 1;
+    }
+
     const cuoi = await tx.projectItem.findFirst({
       where: { projectId: version.quotation.projectId },
       orderBy: { sortOrder: "desc" },

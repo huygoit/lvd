@@ -184,6 +184,55 @@ export async function listProjectTransport(user: User, projectId: string) {
   return rows.map(present);
 }
 
+/** Danh sách HĐ vận chuyển mọi công trình — trang Hợp đồng tab Vận chuyển. */
+export async function listTransportContracts(user: User, filters: { q?: string } = {}) {
+  batXem(user);
+  const ownerId = hasCapability(user, "projects.view")
+    ? undefined
+    : hasCapability(user, "projects.view.assigned")
+      ? user.id
+      : undefined;
+  const q = filters.q?.trim();
+  const rows = await prisma.transportContract.findMany({
+    where: {
+      ...(ownerId ? { project: { ownerId } } : {}),
+      ...(q
+        ? {
+            OR: [
+              { code: { contains: q, mode: "insensitive" } },
+              { name: { contains: q, mode: "insensitive" } },
+              { partner: { name: { contains: q, mode: "insensitive" } } },
+              { project: { name: { contains: q, mode: "insensitive" } } },
+              { project: { code: { contains: q, mode: "insensitive" } } },
+            ],
+          }
+        : {}),
+    },
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      status: true,
+      signedOn: true,
+      partner: { select: { name: true } },
+      project: { select: { id: true, code: true, name: true } },
+      lines: { select: { amount: true } },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    status: chuanHoaContractStatus(row.status),
+    signedOn: row.signedOn,
+    partnerName: row.partner.name,
+    project: row.project,
+    tongHopDong: row.lines.reduce((tong, dong) => tong + dong.amount, 0),
+  }));
+}
+
 export async function getTransportContract(user: User, projectId: string, id: string) {
   await moCongTrinh(user, projectId);
   const row = await prisma.transportContract.findFirst({ where: { id, projectId }, include });

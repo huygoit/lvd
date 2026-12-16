@@ -155,7 +155,7 @@ type Flags = {
   requestChange: boolean;
   deliver: boolean;
   respond: boolean;
-  /** Đã duyệt, chưa có HĐ — hiện nút Lập hợp đồng. */
+  /** Đã duyệt, chưa có HĐ — hiện nút Soạn hợp đồng. */
   createContract: boolean;
   version: boolean;
   copy: boolean;
@@ -874,17 +874,9 @@ export function QuoteEditor({
         </>
       ) : null}
       {flags.createContract ? (
-        <button
-          type="button"
-          className={buttonPrimary}
-          disabled={busy}
-          onClick={() => {
-            if (!window.confirm("Lập hợp đồng từ báo giá này? Hạng mục sẽ chuyển sang công trình.")) return;
-            void act("lap-hop-dong", { kind: "thi_cong" });
-          }}
-        >
-          <FileSignature className="size-4" aria-hidden /> Lập hợp đồng
-        </button>
+        <Link href={`/hop-dong/moi?phien=${encodeURIComponent(version.id)}`} className={buttonPrimary}>
+          <FileSignature className="size-4" aria-hidden /> Soạn hợp đồng
+        </Link>
       ) : null}
       <Link
         href={`/in/bao-gia/${quoteId}?v=${version.id}`}

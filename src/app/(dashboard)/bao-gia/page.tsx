@@ -166,7 +166,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
           <Table>
             <TableHeader>
               <TableRow className="bg-soft hover:bg-soft">
-                <TableHead>Mã</TableHead>
+                <TableHead className="min-w-[9rem] whitespace-nowrap">Mã</TableHead>
                 <TableHead>Khách hàng</TableHead>
                 <TableHead>Công trình</TableHead>
                 <TableHead>Trạng thái</TableHead>
@@ -179,7 +179,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
             <TableBody>
               {rows.map((row) => (
                 <TableRow key={row.id}>
-                  <TableCell>
+                  <TableCell className="min-w-[9rem] whitespace-nowrap">
                     <Link href={`/bao-gia?mo=sua&id=${row.id}`} className="font-semibold text-primary">{row.code}</Link>
                     <p className="text-xs text-muted">Phiên bản {row.versionNumber}</p>
                   </TableCell>

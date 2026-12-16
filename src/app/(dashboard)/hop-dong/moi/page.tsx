@@ -9,7 +9,7 @@ import { ContractCreateForm } from "@/modules/contracts/create-form";
 import { listProjects } from "@/modules/projects/service";
 import { getQuotation } from "@/modules/quotations/service";
 
-export const metadata: Metadata = { title: "Lập hợp đồng" };
+export const metadata: Metadata = { title: "Soạn hợp đồng" };
 
 export default function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
@@ -72,9 +72,13 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
       </Link>
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-ink">
-          {versionId ? "Tạo hợp đồng từ báo giá" : "Lập hợp đồng"}
+          {versionId ? "Soạn hợp đồng" : "Thêm hợp đồng thi công"}
         </h1>
-        <p className="mt-1 text-sm text-muted">Chỉ các trường cần thiết: số HĐ (tự cấp), tên, công trình, khách, báo giá, ngày ký.</p>
+        <p className="mt-1 text-sm text-muted">
+          {versionId
+            ? "Từ báo giá đã đồng ý — số HĐ tự cấp, hạng mục chuyển sang công trình khi lưu."
+            : "Chỉ các trường cần thiết: số HĐ (tự cấp), tên, công trình, khách, báo giá, ngày ký."}
+        </p>
       </div>
       <ContractCreateForm
         projects={projects.map((item) => ({ id: item.id, code: item.code, name: item.name, customerId: item.customerId }))}

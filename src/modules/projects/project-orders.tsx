@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { AppWindow, Boxes, Check, ChevronDown, CircleHelp, Download, FileUp, FolderOpen, History, Images, Percent, Plus, Ruler, Save, Trash2, Truck, Wallet, X } from "lucide-react";
+import { AppWindow, Boxes, Check, ChevronDown, CircleHelp, Download, FileDown, FileUp, FolderOpen, History, Images, Percent, Plus, Ruler, Save, Trash2, Truck, Wallet, X } from "lucide-react";
 import { ActionBadge } from "@/shared/components/action-badge";
 import { ChungTuSlide, type ChungTuAnh } from "@/shared/components/chung-tu-slide";
 import { Button } from "@/shared/components/ui/button";
@@ -10,11 +10,12 @@ import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFoo
 import { formatStockQty } from "@/shared/catalog/stock";
 import { measureUnits } from "@/shared/catalog/units";
 import { canonVatText, vatPercents } from "@/shared/catalog/vat";
+import { OrderPaymentsButton } from "@/modules/projects/order-payments-sheet";
 import { ProjectShip } from "@/modules/projects/project-ship";
 import { callApi } from "@/shared/client/api";
 import { formatUnitPrice } from "@/modules/projects/item-fields";
 import { cn } from "@/shared/lib/cn";
-import { formatCount } from "@/shared/lib/money";
+import { formatCount, formatVnd } from "@/shared/lib/money";
 
 type Line = {
   id: string;
@@ -131,6 +132,8 @@ type OrderDelivery = {
   shipperName: string;
   receiverName: string;
   supplierName: string;
+  carrierName: string;
+  freightAmount: number | null;
   lineCount: number;
   amount: number;
   photos: ChungTuAnh[];
@@ -588,7 +591,15 @@ function NameInput({ value, onChange }: { value: string; onChange: (value: strin
   );
 }
 
-export function ProjectOrders({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
+export function ProjectOrders({
+  projectId,
+  staff,
+  canEdit,
+}: {
+  projectId: string;
+  staff: { id: string; name: string }[];
+  canEdit: boolean;
+}) {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState("");
   const [stage, setStage] = useState("");
@@ -1387,6 +1398,14 @@ export function ProjectOrders({ projectId, canEdit }: { projectId: string; canEd
                 {!canHoiVat(order) && order.status !== "da_luu" ? <span className="rounded-full bg-soft px-2.5 py-0.5 text-[11px] font-medium text-ink">{order.statusLabel}</span> : null}
               </span>
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 sm:ml-auto">
+                <OrderPaymentsButton
+                  projectId={projectId}
+                  orderId={order.id}
+                  code={order.code}
+                  supplierName={order.supplierName}
+                  staff={staff}
+                  canEdit={canEdit}
+                />
                 <ActionBadge title="Xem các đợt giao hàng của đơn" onClick={() => moLichSuGiao(order)}>
                   <History className="size-4" aria-hidden />
                   Lịch sử giao hàng
@@ -1418,6 +1437,7 @@ export function ProjectOrders({ projectId, canEdit }: { projectId: string; canEd
         })}
       </div>
       <ProjectShip
+        key={pendingShip?.id ?? "dong"}
         projectId={projectId}
         orderId={pendingShip?.id ?? ""}
         open={pendingShip !== null}
@@ -1501,6 +1521,7 @@ export function ProjectOrders({ projectId, canEdit }: { projectId: string; canEd
                         <th className="h-11 px-3 text-left text-xs font-semibold uppercase tracking-wide">Thời gian</th>
                         <th className="h-11 px-3 text-right text-xs font-semibold uppercase tracking-wide">Tổng giá trị</th>
                         <th className="h-11 px-3 text-center text-xs font-semibold uppercase tracking-wide">Chứng từ</th>
+                        <th className="h-11 px-3 text-center text-xs font-semibold uppercase tracking-wide">Biên bản</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1508,6 +1529,7 @@ export function ProjectOrders({ projectId, canEdit }: { projectId: string; canEd
                         const moLuoi = phieuMoId === phieu.id;
                         const nguoiNhan = phieu.receiverName || (phieu.status === "cho_nhan" ? "Chưa nhận" : "—");
                         const anh = phieu.photos ?? [];
+                        const hrefPdf = `/in/giao-hang/${encodeURIComponent(projectId)}/${encodeURIComponent(phieu.id)}`;
                         return (
                           <Fragment key={phieu.id}>
                             <tr
@@ -1541,6 +1563,12 @@ export function ProjectOrders({ projectId, canEdit }: { projectId: string; canEd
                               <td className="px-3 py-3 align-middle text-ink">{phieu.shipperName || "—"}</td>
                               <td className="min-w-[10rem] max-w-[14rem] px-3 py-3 align-middle">
                                 <span className="block whitespace-normal break-words leading-5 text-ink">{phieu.destinationLabel}</span>
+                                {phieu.carrierName ? (
+                                  <span className="mt-1 block text-xs text-muted">Xe: {phieu.carrierName}</span>
+                                ) : null}
+                                {phieu.freightAmount != null ? (
+                                  <span className="block text-xs tabular-nums text-muted">Cước {formatVnd(phieu.freightAmount)}</span>
+                                ) : null}
                               </td>
                               <td className="px-3 py-3 align-middle text-ink">{nguoiNhan}</td>
                               <td className="px-3 py-3 align-middle tabular-nums text-muted">{gioLichSu(phieu.occurredAt)}</td>
@@ -1562,11 +1590,34 @@ export function ProjectOrders({ projectId, canEdit }: { projectId: string; canEd
                                   </Button>
                                 )}
                               </td>
+                              <td className="px-3 py-3 align-middle text-center" onClick={(event) => event.stopPropagation()}>
+                                <a
+                                  href={hrefPdf}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2 py-1.5 text-xs font-medium text-ink hover:border-primary hover:text-primary"
+                                  title="Tải biên bản bàn giao PDF"
+                                >
+                                  <FileDown className="size-3.5" aria-hidden />
+                                  PDF
+                                </a>
+                              </td>
                             </tr>
                             {moLuoi ? (
                               <tr className="border-b border-line bg-soft/50">
-                                <td colSpan={8} className="p-0">
-                                  <div className="border-t border-line/70 px-3 py-3">
+                                <td colSpan={9} className="p-0">
+                                  <div className="border-t border-line/70 space-y-3 px-3 py-3">
+                                    <div className="flex flex-wrap items-center justify-end gap-2">
+                                      <a
+                                        href={hrefPdf}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-primary hover:text-primary"
+                                      >
+                                        <FileDown className="size-3.5" aria-hidden />
+                                        Tải biên bản bàn giao
+                                      </a>
+                                    </div>
                                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                                       <p className="text-xs font-semibold uppercase tracking-wide text-muted">Chi tiết vật tư giao</p>
                                       <p className="text-xs text-muted">{phieu.lineCount} dòng</p>

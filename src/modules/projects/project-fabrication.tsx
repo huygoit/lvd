@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, ExternalLink, Eye, Hammer, Images, Pencil, Percent, Plus, Save, Trash2, Truck, Wallet, X } from "lucide-react";
+import { ChevronDown, ExternalLink, Eye, FileDown, Hammer, Images, Pencil, Percent, Plus, Save, Trash2, Truck, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { callApi } from "@/shared/client/api";
 import { formatStockQty } from "@/shared/catalog/stock";
@@ -12,17 +12,19 @@ import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFoo
 import { Button } from "@/shared/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/shared/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/components/ui/table";
-import { todayYmd } from "@/shared/lib/dates";
 import { cn } from "@/shared/lib/cn";
 import { digitsVnd, formatCount } from "@/shared/lib/money";
+import { FabricationPaymentsButton } from "@/modules/fabrication/fabrication-payments-sheet";
 import { fabricationStatusLabel, fabricationVatBpsOptions } from "@/modules/fabrication/fields";
-import { contractStatusList, contractStatusMoTa, hopDongChoThanhToan, hopDongDangKhoa } from "@/shared/catalog/contract-status";
+import { contractStatusList, contractStatusMoTa, hopDongDangKhoa } from "@/shared/catalog/contract-status";
 
 type Workshop = { id: string; code: string; name: string };
 type Staff = { id: string; name: string };
 
 type Line = {
   key: string;
+  /** Neo hạng mục HĐ khi đổ từ HĐ; dòng thêm tay có thể để trống. */
+  contractLineId: string;
   name: string;
   widthMm: string;
   heightMm: string;
@@ -33,6 +35,23 @@ type Line = {
   // VAT dòng ×100 (0 / 500 / 800 / 1000).
   taxBps: number;
   note: string;
+};
+
+type HangMucHd = {
+  id: string;
+  contractId: string;
+  contractCode: string;
+  contractName: string;
+  code: string;
+  name: string;
+  unit: string;
+  widthMm: number | null;
+  heightMm: number | null;
+  quantity: number;
+  areaM2: number;
+  daGiaoM2: number;
+  conLaiM2: number;
+  over: boolean;
 };
 
 type Advance = {
@@ -90,6 +109,7 @@ type Contract = {
   tongDaThanhToan: number;
   conLai: number;
   lines: {
+    contractLineId?: string | null;
     name: string;
     widthMm: number;
     heightMm: number;
@@ -103,6 +123,7 @@ type Contract = {
   }[];
   advances: Advance[];
   deliveries: Delivery[];
+  warnings?: string[];
 };
 
 // Ô nhập trong form meta — cùng cảm giác với chi tiết đơn đặt hàng.
@@ -208,12 +229,34 @@ function tienThueDong(line: Line) {
 const vatMacDinhBps = 800;
 
 function dongTrong(rate: string, taxBps = vatMacDinhBps): Line {
-  return { key: crypto.randomUUID(), name: "", widthMm: "", heightMm: "", quantity: "", areaOverride: "", unitPrice: rate, taxBps, note: "" };
+  return {
+    key: crypto.randomUUID(),
+    contractLineId: "",
+    name: "",
+    widthMm: "",
+    heightMm: "",
+    quantity: "",
+    areaOverride: "",
+    unitPrice: rate,
+    taxBps,
+    note: "",
+  };
 }
 
-function ngayHien(value: string) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : "—";
+function dongTuHangMuc(hang: HangMucHd, taxBps = vatMacDinhBps, unitPrice = ""): Line {
+  const ten = [hang.code, hang.name].filter(Boolean).join(" · ") || hang.name;
+  return {
+    key: crypto.randomUUID(),
+    contractLineId: hang.id,
+    name: ten,
+    widthMm: hang.widthMm ? String(hang.widthMm) : "",
+    heightMm: hang.heightMm ? String(hang.heightMm) : "",
+    quantity: hang.quantity ? String(hang.quantity) : "",
+    areaOverride: "",
+    unitPrice,
+    taxBps,
+    note: hang.contractCode,
+  };
 }
 
 function gioPhieu(iso: string) {
@@ -232,12 +275,11 @@ export function ProjectFabrication({
   projectId,
   staff,
   canEdit,
-  defaultPayerId,
 }: {
   projectId: string;
   staff: Staff[];
   canEdit: boolean;
-  defaultPayerId: string;
+  defaultPayerId?: string;
 }) {
   const [rows, setRows] = useState<Contract[] | null>(null);
   const [workshops, setWorkshops] = useState<Workshop[]>([]);
@@ -255,17 +297,15 @@ export function ProjectFabrication({
   const [note, setNote] = useState("");
   const [status, setStatus] = useState("dang_thuc_hien");
   const [lines, setLines] = useState<Line[]>([dongTrong("")]);
-  const [advances, setAdvances] = useState<Advance[]>([]);
+  const [hangMuc, setHangMuc] = useState<HangMucHd[]>([]);
+  const [moChonHangMuc, setMoChonHangMuc] = useState(false);
+  const [chonIds, setChonIds] = useState<string[]>([]);
+  const [canhBaoKl, setCanhBaoKl] = useState<string[]>([]);
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   // Phiếu giao đang sổ lưới chi tiết (click lại để thu).
   const [phieuMoId, setPhieuMoId] = useState("");
   // Sheet xem ảnh chứng từ nhận hàng (giống đơn đặt hàng).
   const [xemChungTu, setXemChungTu] = useState<XemChungTu | null>(null);
-  const [moThemThanhToan, setMoThemThanhToan] = useState(false);
-  const [ttNgay, setTtNgay] = useState(() => todayYmd(new Date()));
-  const [ttTien, setTtTien] = useState("");
-  const [ttNguoi, setTtNguoi] = useState(defaultPayerId);
-  const [ttGhi, setTtGhi] = useState("");
 
   function tai() {
     callApi<{ rows: Contract[]; workshops: Workshop[] }>(`/api/cong-trinh/${projectId}/gia-cong`)
@@ -278,9 +318,21 @@ export function ProjectFabrication({
 
   useEffect(() => {
     setRows(null);
+    setHangMuc([]);
     setLoi("");
     tai();
   }, [projectId]);
+
+  async function taiHangMuc() {
+    try {
+      const data = await callApi<{ rows: HangMucHd[] }>(`/api/cong-trinh/${projectId}/gia-cong/hang-muc-hd`);
+      setHangMuc(data.rows);
+      return data.rows;
+    } catch (caught) {
+      setLoi(caught instanceof Error ? caught.message : "Không tải được hạng mục hợp đồng.");
+      return [] as HangMucHd[];
+    }
+  }
 
   function moThem() {
     setSuaId("");
@@ -291,15 +343,13 @@ export function ProjectFabrication({
     setNote("");
     setStatus("dang_thuc_hien");
     setLines([dongTrong("", vatMacDinhBps)]);
-    setAdvances([]);
+    setCanhBaoKl([]);
     setDeliveries([]);
     setPhieuMoId("");
-    setMoThemThanhToan(false);
-    setTtTien("");
-    setTtGhi("");
     setBao("");
     setLoi("");
     setMo(true);
+    void taiHangMuc();
   }
 
   function moSua(row: Contract) {
@@ -310,34 +360,60 @@ export function ProjectFabrication({
     setTaxBps(row.taxBps);
     setNote(row.note);
     setStatus(row.status);
-    setLines(row.lines.length
-      ? row.lines.map((dong) => ({
-          key: crypto.randomUUID(),
-          name: dong.name,
-          widthMm: dong.widthMm ? String(dong.widthMm) : "",
-          heightMm: dong.heightMm ? String(dong.heightMm) : "",
-          quantity: String(dong.quantity),
-          areaOverride: dong.areaOverrideM2 === null ? "" : String(dong.areaOverrideM2),
-          unitPrice: String(dong.unitPrice),
-          taxBps: dong.taxBps || row.taxBps || 0,
-          note: dong.note,
-        }))
-      : [dongTrong("", row.taxBps || 0)]);
-    setAdvances(row.advances);
+    setLines(
+      row.lines.length
+        ? row.lines.map((dong) => ({
+            key: crypto.randomUUID(),
+            contractLineId: dong.contractLineId || "",
+            name: dong.name,
+            widthMm: dong.widthMm ? String(dong.widthMm) : "",
+            heightMm: dong.heightMm ? String(dong.heightMm) : "",
+            quantity: String(dong.quantity),
+            areaOverride: dong.areaOverrideM2 === null ? "" : String(dong.areaOverrideM2),
+            unitPrice: String(dong.unitPrice),
+            taxBps: dong.taxBps || row.taxBps || 0,
+            note: dong.note,
+          }))
+        : [dongTrong("", row.taxBps || 0)],
+    );
+    setCanhBaoKl(row.warnings ?? []);
     setDeliveries(row.deliveries ?? []);
     setPhieuMoId("");
-    setMoThemThanhToan(false);
-    setTtTien("");
-    setTtGhi("");
     setBao("");
     setLoi("");
     setMo(true);
+    void taiHangMuc();
+  }
+
+  function moChonTuHd() {
+    setChonIds([]);
+    setMoChonHangMuc(true);
+    // Luôn tải lại theo đúng công trình đang mở — tránh lẫn hạng mục HĐ công trình khác.
+    void taiHangMuc();
+  }
+
+  function xacNhanChonHangMuc() {
+    const them = hangMuc.filter((row) => chonIds.includes(row.id));
+    if (them.length === 0) {
+      setMoChonHangMuc(false);
+      return;
+    }
+    setLines((current) => {
+      const coSan = new Set(current.map((dong) => dong.contractLineId).filter(Boolean));
+      const moi = them.filter((hang) => !coSan.has(hang.id)).map((hang) => dongTuHangMuc(hang, taxBps));
+      // Nếu đang chỉ có 1 dòng trống thì thay bằng dữ liệu đổ từ HĐ.
+      const chiDongTrong =
+        current.length === 1 && !current[0].name.trim() && !current[0].contractLineId && !current[0].unitPrice;
+      return [...(chiDongTrong ? [] : current), ...moi];
+    });
+    setMoChonHangMuc(false);
   }
 
   async function luu() {
     setDangLuu(true);
     setLoi("");
     setBao("");
+    setCanhBaoKl([]);
     try {
       const body = {
         partnerId,
@@ -347,6 +423,7 @@ export function ProjectFabrication({
         note,
         status,
         lines: lines.map((dong) => ({
+          contractLineId: dong.contractLineId || null,
           name: dong.name,
           widthMm: dong.widthMm,
           heightMm: dong.heightMm,
@@ -366,9 +443,10 @@ export function ProjectFabrication({
         return [saved, ...list];
       });
       setSuaId(saved.id);
-      setAdvances(saved.advances);
       setDeliveries(saved.deliveries ?? []);
-      setBao("Đã lưu hợp đồng thành công !");
+      setCanhBaoKl(saved.warnings ?? []);
+      setBao(saved.warnings?.length ? "Đã lưu — có cảnh báo vượt khối lượng HĐ." : "Đã lưu hợp đồng thành công !");
+      void taiHangMuc();
     } catch (caught) {
       setLoi(caught instanceof Error ? caught.message : "Không lưu được.");
     } finally {
@@ -392,47 +470,6 @@ export function ProjectFabrication({
     }
   }
 
-  async function themThanhToan() {
-    if (!suaId) {
-      setLoi("Lưu hợp đồng trước khi ghi thanh toán.");
-      return;
-    }
-    setDangLuu(true);
-    setLoi("");
-    try {
-      const saved = await callApi<Contract>(`/api/cong-trinh/${projectId}/gia-cong/${suaId}/tam-ung`, {
-        method: "POST",
-        body: JSON.stringify({ occurredOn: ttNgay, amount: digitsVnd(ttTien), payerId: ttNguoi, note: ttGhi }),
-      });
-      setRows((current) => current?.map((item) => item.id === saved.id ? saved : item) ?? current);
-      setAdvances(saved.advances);
-      setDeliveries(saved.deliveries ?? []);
-      setTtTien("");
-      setTtGhi("");
-      setMoThemThanhToan(false);
-      setBao("Đã ghi thanh toán.");
-    } catch (caught) {
-      setLoi(caught instanceof Error ? caught.message : "Không ghi được thanh toán.");
-    } finally {
-      setDangLuu(false);
-    }
-  }
-
-  async function xoaThanhToan(id: string) {
-    if (!suaId) return;
-    setDangLuu(true);
-    try {
-      const saved = await callApi<Contract>(`/api/cong-trinh/${projectId}/gia-cong/${suaId}/tam-ung/${id}`, { method: "DELETE" });
-      setRows((current) => current?.map((item) => item.id === saved.id ? saved : item) ?? current);
-      setAdvances(saved.advances);
-      setDeliveries(saved.deliveries ?? []);
-    } catch (caught) {
-      setLoi(caught instanceof Error ? caught.message : "Không xóa được thanh toán.");
-    } finally {
-      setDangLuu(false);
-    }
-  }
-
   const tongDong = lines.reduce((tong, dong) => tong + thanhTien(dong), 0);
   const tongTienThue = lines.reduce((tong, dong) => tong + tienThueDong(dong), 0);
 
@@ -440,7 +477,7 @@ export function ProjectFabrication({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted">
-          Hợp đồng thuê xưởng gia công kính theo công trình. Chi phí lấy tổng thành tiền đã lưu. Lịch sử thanh toán theo dõi tiền đã đưa xưởng.
+          Hợp đồng thuê xưởng gia công kính theo công trình. Chi phí lấy tổng thành tiền đã lưu. Đợt chi theo dõi tiền đã đưa xưởng.
         </p>
         {canEdit ? (
           <Button type="button" onClick={moThem}>
@@ -459,7 +496,7 @@ export function ProjectFabrication({
               <TableHead className="text-right">Giá trị</TableHead>
               <TableHead className="text-right">Đã thanh toán</TableHead>
               <TableHead className="text-right">Còn lại</TableHead>
-              <TableHead className="w-44 whitespace-nowrap">Thao tác</TableHead>
+              <TableHead className="w-56 whitespace-nowrap">Thao tác</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -477,6 +514,15 @@ export function ProjectFabrication({
                 <TableCell className="text-right tabular-nums">{formatCount(row.conLai)}</TableCell>
                 <TableCell className="whitespace-nowrap">
                   <div className="flex flex-nowrap items-center gap-1.5">
+                    <FabricationPaymentsButton
+                      projectId={projectId}
+                      contractId={row.id}
+                      code={row.code}
+                      partnerName={row.partnerName}
+                      staff={staff}
+                      canEdit={canEdit}
+                      onChanged={tai}
+                    />
                     <ActionBadge onClick={() => moSua(row)}>
                       {canEdit && !hopDongDangKhoa(row.status) ? (
                         <><Pencil className="size-3.5" aria-hidden /> Sửa</>
@@ -552,15 +598,37 @@ export function ProjectFabrication({
                 </p>
               ) : null}
 
+              {canhBaoKl.length > 0 ? (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  <p className="font-semibold">Cảnh báo vượt khối lượng hợp đồng</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                    {canhBaoKl.map((msg) => (
+                      <li key={msg}>{msg}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
               <div className="overflow-x-auto rounded-2xl border border-line bg-white">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-soft px-3 py-2">
                   <p className="text-sm font-semibold text-ink">Khối lượng gia công</p>
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-xs text-muted">m² · VAT từng dòng</p>
                     {canEdit ? (
-                      <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => setLines((current) => [...current, dongTrong("", taxBps)])}>
-                        <Plus className="size-4" />Thêm dòng
-                      </Button>
+                      <>
+                        <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={moChonTuHd}>
+                          <Plus className="size-4" />Thêm từ hạng mục HĐ
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="gap-1.5"
+                          onClick={() => setLines((current) => [...current, dongTrong("", taxBps)])}
+                        >
+                          <Plus className="size-4" />Thêm dòng
+                        </Button>
+                      </>
                     ) : null}
                   </div>
                 </div>
@@ -747,6 +815,17 @@ export function ProjectFabrication({
                                       Xem phiếu
                                     </Link>
                                   </Button>
+                                  <Button type="button" size="sm" variant="outline" className="gap-1.5" asChild>
+                                    <Link
+                                      href={`/in/giao-hang/${encodeURIComponent(projectId)}/${encodeURIComponent(phieu.id)}`}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      title="Tải biên bản bàn giao PDF"
+                                    >
+                                      <FileDown className="size-3.5" aria-hidden />
+                                      Tải biên bản bàn giao
+                                    </Link>
+                                  </Button>
                                 </div>
                               </div>
                               {moLuoi ? (
@@ -804,79 +883,8 @@ export function ProjectFabrication({
               ) : null}
 
               {suaId ? (
-                <div className="overflow-hidden rounded-2xl border border-line bg-white">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-soft px-3 py-2">
-                    <p className="text-sm font-semibold text-ink">Lịch sử thanh toán</p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-xs text-muted">Không cộng vào chi phí công trình</p>
-                      {canEdit && hopDongChoThanhToan(status) ? (
-                        <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => setMoThemThanhToan((v) => !v)}>
-                          <Plus className="size-4" />Thêm thanh toán
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
-                  <div className="space-y-3 p-3">
-                  {canEdit && hopDongChoThanhToan(status) && moThemThanhToan ? (
-                    <div className="rounded-xl border border-line bg-soft/50 px-3 py-3">
-                      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[140px_minmax(0,0.9fr)_minmax(0,1.1fr)_minmax(0,1.4fr)_auto]">
-                        <label className="space-y-1 text-sm">
-                          <span className="text-xs font-medium text-muted">Ngày</span>
-                          <NgayNhap value={ttNgay} onChange={setTtNgay} className={cn(o, "w-full")} />
-                        </label>
-                        <label className="space-y-1 text-sm">
-                          <span className="text-xs font-medium text-muted">Số tiền</span>
-                          <input
-                            className={cn(o, "tabular-nums")}
-                            value={ttTien ? formatCount(Number(ttTien)) : ""}
-                            onChange={(event) => setTtTien(digitsVnd(event.target.value))}
-                            placeholder="0"
-                            inputMode="numeric"
-                          />
-                        </label>
-                        <label className="space-y-1 text-sm">
-                          <span className="text-xs font-medium text-muted">Người chi</span>
-                          <select className={o} value={ttNguoi} onChange={(event) => setTtNguoi(event.target.value)}>
-                            <option value="">Chọn người chi</option>
-                            {staff.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                          </select>
-                        </label>
-                        <label className="space-y-1 text-sm">
-                          <span className="text-xs font-medium text-muted">Ghi chú</span>
-                          <input className={o} value={ttGhi} onChange={(event) => setTtGhi(event.target.value)} placeholder="Nội dung thanh toán" />
-                        </label>
-                        <Button type="button" className="h-9 shrink-0 gap-1.5 px-4" disabled={dangLuu} onClick={() => void themThanhToan()}>
-                          <Save className="size-4" />Lưu
-                        </Button>
-                      </div>
-                    </div>
-                  ) : null}
-                  <ul className="space-y-2">
-                    {advances.length === 0 ? <li className="px-1 py-4 text-center text-sm text-muted">Chưa có thanh toán.</li> : null}
-                    {advances.map((dong) => {
-                      const nguoiChi = staff.find((item) => item.id === dong.payerId)?.name || "—";
-                      return (
-                        <li
-                          key={dong.id}
-                          className="grid items-center gap-3 rounded-xl border border-line bg-soft/50 px-3 py-2 text-sm"
-                          style={{ gridTemplateColumns: canEdit ? "7.5rem 8.5rem minmax(11rem,14rem) minmax(0,1fr) auto" : "7.5rem 8.5rem minmax(11rem,14rem) minmax(0,1fr)" }}
-                        >
-                          <span className="tabular-nums text-ink">{ngayHien(dong.occurredOn)}</span>
-                          <span className="text-right font-medium tabular-nums text-ink">{formatCount(dong.amount)}</span>
-                          <span className="inline-flex h-6 max-w-full items-center truncate rounded-full border border-line bg-white px-2.5 text-xs font-medium text-ink" title={`Người chi: ${nguoiChi}`}>
-                            Người chi: {nguoiChi}
-                          </span>
-                          <span className="truncate text-muted">Ghi chú: {dong.note || "—"}</span>
-                          {canEdit ? (
-                            <ActionBadge tone="danger" className="justify-self-end" onClick={() => void xoaThanhToan(dong.id)}>
-                              <Trash2 className="size-3.5" aria-hidden /> Xóa
-                            </ActionBadge>
-                          ) : null}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  </div>
+                <div className="rounded-2xl border border-dashed border-line bg-soft/40 px-4 py-3 text-sm text-muted">
+                  Đợt chi (tạm ứng / thanh toán / quyết toán) quản lý bằng nút <span className="font-semibold text-ink">Đợt chi</span> trên danh sách hợp đồng gia công.
                 </div>
               ) : null}
 
@@ -1009,6 +1017,76 @@ export function ProjectFabrication({
           <AlertDialogFooter>
             <Button type="button" variant="outline" onClick={() => setXoaId(null)}><X className="size-4" aria-hidden /> Hủy</Button>
             <Button type="button" disabled={dangLuu} onClick={() => void xoaHop()}><Trash2 className="size-4" aria-hidden /> Xóa</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={moChonHangMuc} onOpenChange={setMoChonHangMuc}>
+        <AlertDialogContent className="max-w-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Thêm từ hạng mục hợp đồng</AlertDialogTitle>
+            <AlertDialogDescription>
+              Chọn hạng mục HĐ để thêm vào bảng. Sau đó vẫn thêm / sửa / xóa dòng thủ công như bình thường.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {hangMuc.length === 0 ? (
+            <p className="text-sm text-muted">
+              Chưa có hạng mục HĐ trên công trình. Lập hợp đồng từ báo giá (hoặc bổ sung phạm vi HĐ) rồi thử lại.
+            </p>
+          ) : (
+            <div className="max-h-[50vh] space-y-1 overflow-y-auto rounded-xl border border-line">
+              {hangMuc.map((hang) => {
+                const dangCo = lines.some((dong) => dong.contractLineId === hang.id);
+                const checked = chonIds.includes(hang.id) || dangCo;
+                return (
+                  <label
+                    key={hang.id}
+                    className={cn(
+                      "flex cursor-pointer items-start gap-3 border-b border-line/70 px-3 py-2 last:border-0 hover:bg-soft/60",
+                      dangCo && "bg-soft/40 opacity-70",
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={checked}
+                      disabled={dangCo}
+                      onChange={(event) => {
+                        setChonIds((current) =>
+                          event.target.checked
+                            ? [...current, hang.id]
+                            : current.filter((id) => id !== hang.id),
+                        );
+                      }}
+                    />
+                    <span className="min-w-0 flex-1 text-sm">
+                      <span className="font-medium text-ink">
+                        {hang.contractCode}
+                        {hang.code ? ` · ${hang.code}` : ""} · {hang.name}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted">
+                        {hang.widthMm && hang.heightMm
+                          ? `${hang.widthMm}×${hang.heightMm} · SL ${hang.quantity}`
+                          : `SL ${hang.quantity}`}
+                        {" · "}HĐ {hienKhoiLuongTuSo(hang.areaM2)} m²
+                        {" · "}đã giao {hienKhoiLuongTuSo(hang.daGiaoM2)} m²
+                        {" · "}còn {hienKhoiLuongTuSo(hang.conLaiM2)} m²
+                        {hang.over ? <span className="font-semibold text-amber-700"> · đã vượt</span> : null}
+                        {dangCo ? <span className="text-muted"> · đã thêm</span> : null}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+          <AlertDialogFooter>
+            <Button type="button" variant="outline" onClick={() => setMoChonHangMuc(false)}>
+              <X className="size-4" aria-hidden /> Hủy
+            </Button>
+            <Button type="button" disabled={chonIds.length === 0} onClick={xacNhanChonHangMuc}>
+              <Plus className="size-4" aria-hidden /> Thêm {chonIds.length || ""} dòng
+            </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

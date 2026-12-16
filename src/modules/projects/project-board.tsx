@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileSpreadsheet, Filter, Pencil, Plus, Trash2, X } from "lucide-react";
+import { FileSpreadsheet, FileText, Filter, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { callApi } from "@/shared/client/api";
 import { ActionBadge } from "@/shared/components/action-badge";
 import { buttonPrimary, inputClass, panelClass, selectClass } from "@/shared/components/controls";
@@ -12,6 +12,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/components/ui/table";
 import { projectStageLabel } from "@/modules/customers/labels";
 import type { HangMucActions } from "@/modules/projects/project-items";
+import type { QuyetToanActions } from "@/modules/projects/project-settlement";
 import { ProjectForm, type ProjectDraft } from "@/modules/projects/project-form";
 import { dateLabel, ProjectOverview } from "@/modules/projects/project-overview";
 import { ProjectProgress } from "@/modules/projects/project-progress";
@@ -31,6 +32,7 @@ type Row = {
   startedOn: string;
   endedOn: string;
   vatPercent: number | null;
+  progressPercent: number;
 };
 
 type Customer = { id: string; code: string; name: string };
@@ -68,6 +70,7 @@ export function ProjectBoard({
   canEditFabrication,
   canSeeTransport,
   canEditTransport,
+  canEditPayment,
   canQuote,
   staff,
   customers,
@@ -87,6 +90,7 @@ export function ProjectBoard({
   canEditFabrication: boolean;
   canSeeTransport: boolean;
   canEditTransport: boolean;
+  canEditPayment: boolean;
   canQuote: boolean;
   staff: { id: string; name: string }[];
   customers: Customer[];
@@ -105,10 +109,12 @@ export function ProjectBoard({
   const [loadError, setLoadError] = useState("");
   const [formKey, setFormKey] = useState(0);
   const [hangMuc, setHangMuc] = useState(false);
+  const [quyetToan, setQuyetToan] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Row | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
   const addLineRef = useRef<HangMucActions | null>(null);
+  const quyetToanRef = useRef<QuyetToanActions | null>(null);
 
   useEffect(() => {
     if (mode !== "sua" || !targetId) return;
@@ -130,7 +136,10 @@ export function ProjectBoard({
     setMode(next);
     setTargetId(id);
     setPresetCustomer(customerId);
-    if (next !== "xem") setHangMuc(false);
+    if (next !== "xem") {
+      setHangMuc(false);
+      setQuyetToan(false);
+    }
     if (next === "them") setFormKey((value) => value + 1);
     const params = new URLSearchParams(window.location.search);
     if (next) params.set("mo", next);
@@ -240,7 +249,7 @@ export function ProjectBoard({
                   <TableCell className="text-muted">{dateLabel(row.endedOn)}</TableCell>
                   <TableCell className="whitespace-normal text-ink">{row.customerName}</TableCell>
                   <TableCell>
-                    <ProjectProgress stage={row.stage} />
+                    <ProjectProgress percent={row.progressPercent} />
                   </TableCell>
                   <TableCell className="text-right">
                     {canEdit ? (
@@ -266,8 +275,34 @@ export function ProjectBoard({
       <Sheet open={mode !== null} onOpenChange={(next) => { if (!next) open(null); }}>
         <SheetContent className={sheetWide ? "sm:w-full" : "sm:w-3/4"}>
           <SheetHeader>
-            <SheetTitle>{sheetTitle}</SheetTitle>
-            <SheetDescription>{sheetText}</SheetDescription>
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+              <div className="min-w-0 space-y-1">
+                <SheetTitle>{sheetTitle}</SheetTitle>
+                <SheetDescription>{sheetText}</SheetDescription>
+              </div>
+              {mode === "xem" && current ? (
+                <div className="flex flex-wrap items-center gap-4">
+                  <ProjectProgress percent={current.progressPercent} />
+                  {canQuote || canEdit ? (
+                    <div className="flex gap-1.5">
+                      {canQuote ? (
+                        <ActionBadge
+                          tone="primary"
+                          onClick={() => router.push(`/bao-gia/moi?khach=${current.customerId}&cong-trinh=${current.id}`)}
+                        >
+                          <FileText className="size-3.5" aria-hidden /> Lập báo giá
+                        </ActionBadge>
+                      ) : null}
+                      {canEdit ? (
+                        <ActionBadge onClick={() => open("sua", current.id)}>
+                          <Pencil className="size-3.5" aria-hidden /> Sửa
+                        </ActionBadge>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
           </SheetHeader>
           {mode === "them" ? (
             <ProjectForm
@@ -318,18 +353,18 @@ export function ProjectBoard({
                     canEditFabrication={canEditFabrication}
                     canSeeTransport={canSeeTransport}
                     canEditTransport={canEditTransport}
-                    canQuote={canQuote}
-                    onEdit={() => open("sua", current.id)}
-                    onQuote={() => router.push(`/bao-gia/moi?khach=${current.customerId}&cong-trinh=${current.id}`)}
+                    canEditPayment={canEditPayment}
                     onHangMuc={setHangMuc}
+                    onQuyetToan={setQuyetToan}
                     addLineRef={addLineRef}
+                    quyetToanRef={quyetToanRef}
                   />
                 ) : targetId ? (
                   <p className="text-sm text-muted">Không thấy công trình trên trang này.</p>
                 ) : null}
               </div>
               <SheetFooter className="flex flex-wrap items-center justify-between gap-3 bg-white">
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2">
                   {hangMuc && canEdit ? (
                     <>
                       <Button type="button" variant="outline" onClick={() => addLineRef.current?.addGroup()}>
@@ -359,6 +394,44 @@ export function ProjectBoard({
                         <FileSpreadsheet className="size-4" aria-hidden /> Thêm hạng mục theo PLHĐ
                       </Button>
                     </>
+                  ) : null}
+                  {quyetToan ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={quyetToanRef.current?.busy}
+                        onClick={() => quyetToanRef.current?.taiDeNghi()}
+                      >
+                        <FileSpreadsheet className="size-4" aria-hidden /> Tải đề nghị quyết toán
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={quyetToanRef.current?.busy}
+                        onClick={() => quyetToanRef.current?.taiChiTiet()}
+                      >
+                        <FileSpreadsheet className="size-4" aria-hidden /> Tải chi tiết giá trị quyết toán
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={quyetToanRef.current?.busy}
+                        onClick={() => quyetToanRef.current?.taiThanhLy()}
+                      >
+                        <FileSpreadsheet className="size-4" aria-hidden /> Tải biên bản quyết toán và thanh lý HĐ
+                      </Button>
+                    </>
+                  ) : null}
+                  {quyetToan && canEdit ? (
+                    <Button
+                      type="button"
+                      disabled={quyetToanRef.current?.busy}
+                      onClick={() => quyetToanRef.current?.luu()}
+                    >
+                      <Save className="size-4" aria-hidden />{" "}
+                      {quyetToanRef.current?.busy ? "Đang lưu…" : "Lưu bảng quyết toán"}
+                    </Button>
                   ) : null}
                   <Button type="button" variant="outline" onClick={() => open(null)}>
                     <X className="size-4" aria-hidden /> Đóng

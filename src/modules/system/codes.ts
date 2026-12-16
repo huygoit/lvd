@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { AppError } from "@/shared/errors";
 import { todayYmd } from "@/shared/lib/dates";
 
-type CodeKey = "KH" | "CT" | "BG" | "HD" | "DT" | "PK" | "DH" | "YC" | "TD" | "CP" | "GH" | "GC" | "VC";
+type CodeKey = "KH" | "CT" | "BG" | "HD" | "DT" | "PK" | "DH" | "YC" | "TD" | "CP" | "GH" | "GC" | "VC" | "HDN";
 
 // Kiểm tra mã đã có trong bảng tương ứng — tránh sequence tụt sau seed/import.
 async function maDaCo(tx: Prisma.TransactionClient, key: CodeKey, code: string) {
@@ -35,6 +35,8 @@ async function maDaCo(tx: Prisma.TransactionClient, key: CodeKey, code: string) 
       return Boolean(await tx.fabricationContract.findFirst({ where, select: chon }));
     case "VC":
       return Boolean(await tx.transportContract.findFirst({ where, select: chon }));
+    case "HDN":
+      return Boolean(await tx.projectInvoice.findFirst({ where, select: chon }));
     default:
       return false;
   }

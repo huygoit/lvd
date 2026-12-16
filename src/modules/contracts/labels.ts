@@ -59,14 +59,23 @@ export const paymentBasisLabel = {
   nghiem_thu: "Nghiệm thu",
 } as const;
 
-/** Biểu mẫu gắn đợt thu vận hành. */
-export const paymentFormTemplates = ["de_nghi_tam_ung", "de_nghi_thanh_toan", "khac"] as const;
+/** Loại thanh toán của đợt thu vận hành. */
+export const paymentFormTemplates = ["tam_ung", "thanh_toan", "quyet_toan"] as const;
 
 export const paymentFormTemplateLabel = {
-  de_nghi_tam_ung: "Đề nghị tạm ứng",
-  de_nghi_thanh_toan: "Đề nghị thanh toán",
-  khac: "Khác",
+  tam_ung: "Tạm ứng",
+  thanh_toan: "Thanh toán",
+  quyet_toan: "Quyết toán",
 } as const;
+
+/** Map mã cũ → mã loại thanh toán hiện hành. */
+export function chuanLoaiThanhToan(raw: string | null | undefined) {
+  const value = String(raw ?? "").trim();
+  if (value === "tam_ung" || value === "de_nghi_tam_ung") return "tam_ung" as const;
+  if (value === "thanh_toan" || value === "de_nghi_thanh_toan") return "thanh_toan" as const;
+  if (value === "quyet_toan" || value === "khac") return "quyet_toan" as const;
+  return "tam_ung" as const;
+}
 
 /** Trạng thái thu thực tế của đợt. */
 export const paymentStatuses = ["chua_thu", "dang_xu_ly", "da_thu", "huy"] as const;

@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Download, FileUp, Loader2, Plus, Trash2, Wallet } from "lucide-react";
+import { FileSpreadsheet, FileUp, Loader2, Plus, Printer, Trash2, Wallet } from "lucide-react";
 import { callApi } from "@/shared/client/api";
 import {
   tableCellInputClass,
   tableCellInputRightClass,
   tableCellPadClass,
+  tableCellSelectClass,
   tableHeadClass,
   tableHeadRightClass,
 } from "@/shared/components/controls";
@@ -20,6 +21,7 @@ import {
 } from "@/shared/components/ui/sheet";
 import {
   paymentFormTemplateLabel,
+  paymentFormTemplates,
   paymentStatuses,
   paymentStatusLabel,
 } from "@/modules/contracts/labels";
@@ -67,10 +69,6 @@ function nhanTrangThai(status: string) {
   return "";
 }
 
-function nhanBieuMau(key: string) {
-  return paymentFormTemplateLabel[key as keyof typeof paymentFormTemplateLabel] ?? "Biểu mẫu";
-}
-
 export function ContractPaymentsButton({
   contractId,
   code,
@@ -106,24 +104,19 @@ export function ContractPaymentsButton({
   );
 }
 
-function ContractPaymentsSheet({
-  open,
-  onOpenChange,
+export function ContractPaymentsPanel({
   contractId,
-  code,
-  name,
   canEdit,
+  lap = false,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
   contractId: string;
-  code: string;
-  name: string;
   canEdit: boolean;
+  /** Nhúng trong trang: bảng cao theo nội dung, không khoá chiều cao như sheet. */
+  lap?: boolean;
 }) {
   const [rows, setRows] = useState<PaymentRow[]>([]);
   const [giaTriSauThue, setGiaTriSauThue] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -143,10 +136,22 @@ function ContractPaymentsSheet({
   }
 
   useEffect(() => {
-    if (!open) return;
-    void taiDanhSach();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ tải khi mở sheet / đổi HĐ
-  }, [open, contractId]);
+    const huy = new AbortController();
+    callApi<Bundle>(`/api/hop-dong/${contractId}/thanh-toan`, { signal: huy.signal })
+      .then((data) => {
+        if (huy.signal.aborted) return;
+        setRows(data.payments);
+        setGiaTriSauThue(data.giaTriSauThue);
+        setError("");
+        setLoading(false);
+      })
+      .catch((caught: unknown) => {
+        if (huy.signal.aborted) return;
+        setError(caught instanceof Error ? caught.message : "Không tải được đợt thanh toán.");
+        setLoading(false);
+      });
+    return () => huy.abort();
+  }, [contractId]);
 
   async function themDot() {
     if (!canEdit) return;
@@ -159,7 +164,7 @@ function ContractPaymentsSheet({
           name: "Đợt thanh toán mới",
           percent: null,
           amount: null,
-          formTemplate: "de_nghi_thanh_toan",
+          formTemplate: "thanh_toan",
           status: "chua_thu",
         }),
       });
@@ -263,35 +268,26 @@ function ContractPaymentsSheet({
   const tyLeThu = coSoConLai > 0 ? Math.min(100, Math.round((daThu / coSoConLai) * 100)) : 0;
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="sm:w-3/4 sm:max-w-none">
-        <SheetHeader>
-          <SheetTitle>Thanh toán hợp đồng</SheetTitle>
-          <SheetDescription>
-            {code} · {name || "Chưa đặt tên"}. Đợt thu vận hành — có thể thêm/sửa/xóa độc lập điều khoản trên văn bản HĐ.
-          </SheetDescription>
-        </SheetHeader>
-
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-5 py-4">
+        <div className={lap ? "flex flex-col gap-3" : "flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-5 py-4"}>
           {!loading && rows.length > 0 ? (
             <div className="shrink-0 rounded-xl border border-line bg-gradient-to-br from-soft via-white to-soft/70 px-4 py-3 shadow-[var(--shadow-card)]">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">Tiến độ thu</span>
-                  <span className="text-base font-semibold tabular-nums text-ink">{tyLeThu}%</span>
-                  <span className="text-muted">·</span>
-                  <span className="text-muted">
-                    Kế hoạch{" "}
-                    <span className="font-semibold tabular-nums text-ink">{tongPhanTram}%</span>
-                    {" · "}
-                    <span className="font-semibold tabular-nums text-ink">{formatVnd(tongKeHoach)}</span>
-                  </span>
-                  {soDangXuLy > 0 ? (
-                    <span className="text-[11px] font-medium text-amber-700">· {soDangXuLy} đợt đang xử lý</span>
-                  ) : null}
+                <div className="min-w-0 text-sm">
+                  <p className="text-ink">
+                    <span className="text-muted">Tổng thu </span>
+                    <span className="font-semibold tabular-nums">{formatVnd(daThu)}</span>
+                    <span className="text-muted"> đạt </span>
+                    <span className="font-semibold tabular-nums">{tyLeThu}%</span>
+                    <span className="text-muted"> của kế hoạch </span>
+                    <span className="font-semibold tabular-nums">{formatVnd(tongKeHoach)}</span>
+                    <span className="text-muted"> ({tongPhanTram}%)</span>
+                    {soDangXuLy > 0 ? (
+                      <span className="text-[11px] font-medium text-amber-700"> · {soDangXuLy} đợt đang xử lý</span>
+                    ) : null}
+                  </p>
                 </div>
-                <p className="ml-auto text-right text-sm text-muted">
-                  Còn lại:{" "}
+                <p className="ml-auto text-right text-sm">
+                  <span className="text-muted">Còn lại </span>
                   <span className="font-semibold tabular-nums text-primary">{formatVnd(conLai)}</span>
                 </p>
               </div>
@@ -320,7 +316,7 @@ function ContractPaymentsSheet({
               ) : null}
             </div>
           ) : (
-            <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-line">
+            <div className={lap ? "overflow-x-auto rounded-xl border border-line" : "min-h-0 flex-1 overflow-auto rounded-xl border border-line"}>
               <table className="w-full min-w-[860px] border-collapse text-sm">
                 <thead className="sticky top-0 z-10 bg-soft">
                   <tr>
@@ -328,7 +324,8 @@ function ContractPaymentsSheet({
                     <th className={cn(tableHeadClass, "min-w-[180px]")}>Nội dung tạm ứng</th>
                     <th className={cn(tableHeadRightClass, "w-14")}>%</th>
                     <th className={cn(tableHeadRightClass, "w-36")}>Số tiền</th>
-                    <th className={cn(tableHeadClass, "w-40")}>Biểu mẫu tạm ứng</th>
+                    <th className={cn(tableHeadClass, "w-36")}>Loại thanh toán</th>
+                    <th className={cn(tableHeadClass, "w-36")}>Biểu mẫu</th>
                     <th className={cn(tableHeadClass, "w-32")}>Trạng thái</th>
                     <th className={cn(tableHeadClass, "min-w-[140px]")}>Chứng từ</th>
                     {canEdit ? <th className="h-10 w-10 p-0" /> : null}
@@ -413,21 +410,49 @@ function ContractPaymentsSheet({
                           />
                         </td>
                         <td className={tableCellPadClass}>
-                          {/* Tải file biểu mẫu — logic xuất sẽ làm sau. */}
-                          <button
-                            type="button"
-                            className="inline-flex h-9 max-w-full items-center gap-1.5 px-2 text-left text-sm font-semibold text-primary disabled:cursor-not-allowed disabled:opacity-50"
-                            title="Tải biểu mẫu sẽ làm sau"
-                            disabled
-                            aria-label={`Tải ${nhanBieuMau(row.formTemplate)}`}
+                          <select
+                            className={tableCellSelectClass}
+                            value={row.formTemplate}
+                            disabled={!canEdit || dangXuLy}
+                            aria-label={`Loại thanh toán đợt ${index + 1}`}
+                            onChange={(event) => {
+                              const formTemplate = event.target.value;
+                              capNhatLocal(row.id, { formTemplate });
+                              void luuDot(row.id, { formTemplate });
+                            }}
                           >
-                            <Download className="size-3.5 shrink-0" aria-hidden />
-                            <span className="truncate">{nhanBieuMau(row.formTemplate)}</span>
-                          </button>
+                            {paymentFormTemplates.map((key) => (
+                              <option key={key} value={key}>
+                                {paymentFormTemplateLabel[key]}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className={tableCellPadClass}>
+                          <div className="flex h-9 items-center justify-start gap-2 whitespace-nowrap px-2">
+                            <a
+                              href={`/api/hop-dong/${contractId}/thanh-toan/${row.id}/bieu-mau?dinh-dang=xlsx`}
+                              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                              title={row.amount == null ? "Cần nhập số tiền trước khi tải" : "Tải Excel"}
+                            >
+                              <FileSpreadsheet className="size-3.5" aria-hidden />
+                              Excel
+                            </a>
+                            <a
+                              href={`/in/hop-dong/${contractId}/thanh-toan/${row.id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                              title={row.amount == null ? "Cần nhập số tiền trước khi in" : "In / lưu PDF"}
+                            >
+                              <Printer className="size-3.5" aria-hidden />
+                              PDF
+                            </a>
+                          </div>
                         </td>
                         <td className={tableCellPadClass}>
                           <select
-                            className={cn(tableCellInputClass, nhanTrangThai(row.status))}
+                            className={cn(tableCellSelectClass, nhanTrangThai(row.status))}
                             value={row.status}
                             disabled={!canEdit || dangXuLy}
                             aria-label={`Trạng thái đợt ${index + 1}`}
@@ -530,6 +555,36 @@ function ContractPaymentsSheet({
             </div>
           ) : null}
         </div>
+  );
+}
+
+function ContractPaymentsSheet({
+  open,
+  onOpenChange,
+  contractId,
+  code,
+  name,
+  canEdit,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  contractId: string;
+  code: string;
+  name: string;
+  canEdit: boolean;
+}) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="sm:w-3/4 sm:max-w-none">
+        <SheetHeader>
+          <SheetTitle>Thanh toán hợp đồng</SheetTitle>
+          <SheetDescription>
+            {code} · {name || "Chưa đặt tên"}. Đợt thu vận hành — có thể thêm/sửa/xóa độc lập điều khoản trên văn bản HĐ.
+          </SheetDescription>
+        </SheetHeader>
+        {open ? (
+          <ContractPaymentsPanel key={contractId} contractId={contractId} canEdit={canEdit} />
+        ) : null}
       </SheetContent>
     </Sheet>
   );

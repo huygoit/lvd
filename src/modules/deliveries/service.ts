@@ -211,6 +211,12 @@ async function createDelivery(
     expectedAt?: Date | null;
     workshopUserId?: string | null;
     fabricationContractId?: string | null;
+    carrierId?: string | null;
+    freightAmount?: bigint | null;
+    /** Nhân viên giao — ký biên bản bên giao. */
+    shipperId?: string;
+    /** Nội dung tự do — dùng khi giao hàng hóa khác (không gắn đơn). */
+    note?: string;
   },
 ) {
   const slip = await prisma.$transaction(async (tx) => {
@@ -237,6 +243,10 @@ async function createDelivery(
         toKind: input.toKind || "cong_trinh",
         toRef: input.toRef ?? input.project.id,
         expectedAt: input.expectedAt ?? null,
+        carrierId: input.carrierId ?? null,
+        freightAmount: input.freightAmount ?? null,
+        shipperId: input.shipperId ?? "",
+        note: input.note ?? "",
         lines: { create: input.lines.map((line) => ({ ...line, orderLineId: line.orderLineId ?? "" })) },
       },
       include: { lines: true },
@@ -349,12 +359,17 @@ export async function deliveryPlan(user: User, projectId: string, orderId: strin
     where: { orderId, kind: "giao_hang", status: { in: ["cho_nhan", "da_nhan"] } },
     select: { status: true, toKind: true, lines: { select: { orderLineId: true, materialId: true, lengthMm: true, documentQty: true, receivedQty: true } } },
   });
-  const [workshops, contracts] = await Promise.all([
+  const [workshops, contracts, carriers] = await Promise.all([
     danhXuong(),
     prisma.fabricationContract.findMany({
       where: { projectId, status: { in: [...hopDongGiaoXuong] } },
       select: { id: true, code: true, name: true, status: true, partnerId: true, partner: { select: { name: true } } },
       orderBy: [{ updatedAt: "desc" }],
+    }),
+    prisma.partner.findMany({
+      where: { status: "dang_dung", roles: { some: { role: "van_tai" } } },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
     }),
   ]);
   const allocated = new Map(phanBoGiao(order.kind, order.lines, slips).map((line) => [line.lineId, line]));
@@ -378,6 +393,7 @@ export async function deliveryPlan(user: User, projectId: string, orderId: strin
       }];
     }),
     workshops,
+    carriers,
     contracts: contracts.map((row) => ({
       id: row.id,
       code: row.code,
@@ -466,6 +482,9 @@ export async function dispatchOrder(user: User, projectId: string, orderId: stri
     }];
   });
   if (!lines.length) throw new AppError("Chọn ít nhất một mã để giao.", 400);
+  const carrierId = await doiTacGiao(input.carrierId);
+  const freightAmount = cuocVanChuyen(input.freightAmount);
+  const shipperId = await nhanVienGiao(input.shipperId);
   return createDelivery(user, {
     project: order.project,
     orderId: order.id,
@@ -478,7 +497,142 @@ export async function dispatchOrder(user: User, projectId: string, orderId: stri
     expectedAt,
     workshopUserId,
     fabricationContractId,
+    carrierId,
+    freightAmount,
+    shipperId,
   });
+}
+
+/** Meta form giao hàng hóa khác (không gắn đơn): xưởng / HĐ / đối tác vận tải. */
+export async function otherDeliveryMeta(user: User, projectId: string) {
+  if (!hasAnyCapability(user, ["projects.update", "projects.create"])) throw new AppError("Bạn không có quyền giao hàng.", 403);
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { id: true, ownerId: true },
+  });
+  if (!project) throw new AppError("Không tìm thấy công trình.", 404);
+  assertOwn(user, "projects.view", "projects.view.assigned", project.ownerId);
+  const [workshops, contracts, carriers] = await Promise.all([
+    danhXuong(),
+    prisma.fabricationContract.findMany({
+      where: { projectId, status: { in: [...hopDongGiaoXuong] } },
+      select: { id: true, code: true, name: true, status: true, partnerId: true, partner: { select: { name: true } } },
+      orderBy: [{ updatedAt: "desc" }],
+    }),
+    prisma.partner.findMany({
+      where: { status: "dang_dung", roles: { some: { role: "van_tai" } } },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+  return {
+    workshops,
+    carriers,
+    contracts: contracts.map((row) => ({
+      id: row.id,
+      code: row.code,
+      name: row.name,
+      status: row.status,
+      statusLabel: nhanContractStatus(row.status),
+      partnerId: row.partnerId,
+      partnerName: row.partner.name,
+    })),
+  };
+}
+
+/** Giao hàng hóa khác: chỉ lưu nội dung trên phiếu, không gắn đơn / dòng vật tư. */
+export async function dispatchOtherGoods(user: User, projectId: string, input: Record<string, unknown>) {
+  if (!hasAnyCapability(user, ["projects.update", "projects.create"])) throw new AppError("Bạn không có quyền giao hàng.", 403);
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { id: true, code: true, name: true, ownerId: true },
+  });
+  if (!project) throw new AppError("Không tìm thấy công trình.", 404);
+  assertOwn(user, "projects.view", "projects.view.assigned", project.ownerId);
+
+  const note = String(input.content ?? input.note ?? "").trim();
+  if (!note) throw new AppError("Nhập nội dung hàng hóa.", 400);
+  if (note.length > 2000) throw new AppError("Nội dung tối đa 2000 ký tự.", 400);
+
+  const destination = String(input.destination ?? "");
+  if (destination !== "cong_trinh" && destination !== "kho" && destination !== "xuong") {
+    throw new AppError("Chọn nơi hàng đến.", 400);
+  }
+  const expectedAt = gioDuKien(input.expectedAt);
+  const meta = await otherDeliveryMeta(user, projectId);
+
+  let toRef = project.id;
+  let workshopUserId: string | null = null;
+  let fabricationContractId: string | null = null;
+  if (destination === "kho") toRef = "";
+  if (destination === "xuong") {
+    const workshopId = String(input.workshopId ?? "");
+    const workshop = meta.workshops.find((row) => row.id === workshopId);
+    if (!workshop) throw new AppError("Chọn xưởng nhận hàng.", 400);
+    if (!workshop.ready) throw new AppError("Xưởng này chưa có người liên hệ được quyền nhận hàng.", 400);
+    const contact = await prisma.workshopContact.findUnique({ where: { id: workshopId }, select: { userId: true } });
+    toRef = workshopId;
+    workshopUserId = contact?.userId ?? null;
+    const hopId = String(input.fabricationContractId ?? "").trim();
+    if (!hopId) throw new AppError("Chọn hợp đồng gia công để biết phiếu thuộc hợp đồng nào.", 400);
+    const hop = meta.contracts.find((row) => row.id === hopId && row.partnerId === workshopId);
+    if (!hop) throw new AppError("Hợp đồng gia công không thuộc xưởng đã chọn hoặc không còn hiệu lực giao.", 400);
+    fabricationContractId = hop.id;
+  }
+
+  const carrierId = await doiTacGiao(input.carrierId);
+  const freightAmount = cuocVanChuyen(input.freightAmount);
+  const shipperId = await nhanVienGiao(input.shipperId);
+  return createDelivery(user, {
+    project,
+    orderId: null,
+    partnerId: null,
+    fromKind: "",
+    lines: [],
+    moveFromKho: false,
+    toKind: destination,
+    toRef,
+    expectedAt,
+    workshopUserId,
+    fabricationContractId,
+    carrierId,
+    freightAmount,
+    shipperId,
+    note,
+  });
+}
+
+/** Nhân viên giao hàng — bắt buộc chọn từ danh sách đang dùng. */
+async function nhanVienGiao(value: unknown) {
+  const id = String(value ?? "").trim();
+  if (!id) throw new AppError("Chọn người giao hàng.", 400);
+  const staff = await prisma.staff.findFirst({
+    where: { id, active: true },
+    select: { id: true },
+  });
+  if (!staff) throw new AppError("Người giao không hợp lệ hoặc đã ngừng.", 400);
+  return staff.id;
+}
+
+/** Đối tác giao hàng: bỏ trống được. Nếu chọn thì phải đang dùng và có vai trò vận tải. */
+async function doiTacGiao(value: unknown) {
+  const id = String(value ?? "").trim();
+  if (!id) return null;
+  const partner = await prisma.partner.findFirst({
+    where: { id, status: "dang_dung", roles: { some: { role: "van_tai" } } },
+    select: { id: true },
+  });
+  if (!partner) throw new AppError("Chọn đối tác đang dùng, có vai trò vận tải.", 400);
+  return partner.id;
+}
+
+function cuocVanChuyen(value: unknown) {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  if (!Number.isSafeInteger(number) || number < 0) {
+    throw new AppError("Cước phí vận chuyển phải là số nguyên không âm hoặc để trống.", 400);
+  }
+  return BigInt(number);
 }
 
 export async function dispatchWarehouse(user: User, input: { projectId?: unknown; lines?: unknown }) {
@@ -770,6 +924,151 @@ function tienTheoSlGiao(
   return tien + Math.round((tien * line.taxBps) / 10000);
 }
 
+/** Lịch sử mọi đợt giao của công trình — tab Vận chuyển. */
+export async function listProjectDeliveryHistory(user: User, projectId: string) {
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { id: true, code: true, name: true, ownerId: true },
+  });
+  if (!project) throw new AppError("Không tìm thấy công trình.", 404);
+  assertOwn(user, "projects.view", "projects.view.assigned", project.ownerId);
+
+  const slips = await prisma.stockSlip.findMany({
+    where: { projectId, kind: "giao_hang", status: { in: ["cho_nhan", "da_nhan"] } },
+    orderBy: [{ createdAt: "desc" }],
+    select: {
+      id: true,
+      code: true,
+      status: true,
+      toKind: true,
+      note: true,
+      expectedAt: true,
+      postedAt: true,
+      createdAt: true,
+      orderId: true,
+      shipperId: true,
+      partner: { select: { name: true } },
+      carrier: { select: { name: true } },
+      freightAmount: true,
+      fabricationContract: { select: { partner: { select: { name: true } } } },
+      order: {
+        select: {
+          id: true,
+          code: true,
+          kind: true,
+          vatMode: true,
+          vatInline: true,
+          vatTongDaTinh: true,
+          supplierName: true,
+          lines: {
+            select: {
+              id: true,
+              totalGrams: true,
+              gramsPerMeter: true,
+              quantityMilli: true,
+              unitPrice: true,
+              lengthMm: true,
+              barCount: true,
+              taxBps: true,
+            },
+          },
+        },
+      },
+      photos: { orderBy: { createdAt: "asc" as const }, select: { id: true } },
+      lines: {
+        orderBy: { sortOrder: "asc" },
+        select: {
+          id: true,
+          orderLineId: true,
+          documentQty: true,
+          receivedQty: true,
+          lengthMm: true,
+          note: true,
+          material: { select: { code: true, name: true, groupName: true, stockUnit: true } },
+        },
+      },
+    },
+  });
+
+  const slipIds = slips.map((row) => row.id);
+  const audits = slipIds.length
+    ? await prisma.auditLog.findMany({
+        where: { entityType: "phieu_kho", entityId: { in: slipIds }, action: { in: ["giao", "nhan"] } },
+        orderBy: { createdAt: "asc" },
+        select: { entityId: true, action: true, actorId: true },
+      })
+    : [];
+  const shipperIds = [...new Set(slips.map((row) => row.shipperId).filter(Boolean))];
+  const actorIds = [...new Set([...audits.map((row) => row.actorId), ...shipperIds])];
+  const staff = actorIds.length
+    ? await prisma.staff.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } })
+    : [];
+  const tenNhanVien = new Map(staff.map((row) => [row.id, row.name]));
+  const giaoBoi = new Map<string, string>();
+  const nhanBoi = new Map<string, string>();
+  for (const row of audits) {
+    const ten = tenNhanVien.get(row.actorId) || "";
+    if (row.action === "giao" && !giaoBoi.has(row.entityId)) giaoBoi.set(row.entityId, ten);
+    if (row.action === "nhan") nhanBoi.set(row.entityId, ten);
+  }
+
+  return {
+    projectId: project.id,
+    projectName: project.name,
+    deliveries: slips.map((phieu) => {
+      const order = phieu.order;
+      const dongDon = new Map((order?.lines ?? []).map((dong) => [dong.id, dong]));
+      const workshopName = phieu.fabricationContract?.partner.name || "";
+      const lines = phieu.lines.map((dong) => {
+        const goc = dong.orderLineId ? dongDon.get(dong.orderLineId) : undefined;
+        const amount =
+          goc && order
+            ? tienTheoSlGiao(order.kind, goc, dong.documentQty, order.vatMode, order.vatInline, order.vatTongDaTinh)
+            : 0;
+        return {
+          id: dong.id,
+          code: dong.material.code,
+          name: dong.material.name,
+          groupName: dong.material.groupName,
+          unit: dong.note || dong.material.stockUnit,
+          lengthMm: dong.lengthMm ?? 0,
+          documentQty: dong.documentQty,
+          receivedQty: dong.receivedQty,
+          amount,
+        };
+      });
+      const hangKhac = !order && Boolean(phieu.note.trim());
+      return {
+        id: phieu.id,
+        code: phieu.code,
+        status: phieu.status,
+        statusLabel: nhanTrangThaiPhieu(phieu.status),
+        orderId: order?.id ?? "",
+        orderCode: hangKhac ? "Hàng hóa khác" : (order?.code ?? "—"),
+        note: phieu.note,
+        occurredAt: (phieu.postedAt ?? phieu.createdAt).toISOString(),
+        createdAt: phieu.createdAt.toISOString(),
+        postedAt: phieu.postedAt?.toISOString() ?? "",
+        expectedAt: phieu.expectedAt?.toISOString() ?? "",
+        destinationLabel: nhanNoiNhan(phieu.toKind || "cong_trinh", project.name, workshopName),
+        // Ưu tiên nhân viên đã chọn trên phiếu; không có thì lấy nhật ký tạo phiếu.
+        shipperName: (phieu.shipperId && tenNhanVien.get(phieu.shipperId)) || giaoBoi.get(phieu.id) || "",
+        receiverName: nhanBoi.get(phieu.id) || "",
+        supplierName: order?.supplierName || phieu.partner?.name || "",
+        carrierName: phieu.carrier?.name || "",
+        freightAmount: phieu.freightAmount === null ? null : Number(phieu.freightAmount),
+        lineCount: lines.length,
+        amount: lines.reduce((tong, dong) => tong + dong.amount, 0),
+        photos: phieu.photos.map((anh) => ({
+          id: anh.id,
+          url: `/api/hien-truong/giao/${phieu.id}/anh/${anh.id}`,
+        })),
+        lines,
+      };
+    }),
+  };
+}
+
 // Lịch sử các đợt giao của một đơn: người giao/nhận lấy từ nhật ký.
 export async function listOrderDeliveryHistory(user: User, projectId: string, orderId: string) {
   const order = await prisma.projectOrder.findFirst({
@@ -808,10 +1107,13 @@ export async function listOrderDeliveryHistory(user: User, projectId: string, or
       code: true,
       status: true,
       toKind: true,
+      shipperId: true,
       expectedAt: true,
       postedAt: true,
       createdAt: true,
       partner: { select: { name: true } },
+      carrier: { select: { name: true } },
+      freightAmount: true,
       fabricationContract: { select: { partner: { select: { name: true } } } },
       // Ảnh nhận hàng = chứng từ đính kèm phiếu.
       photos: { orderBy: { createdAt: "asc" as const }, select: { id: true } },
@@ -838,7 +1140,8 @@ export async function listOrderDeliveryHistory(user: User, projectId: string, or
         select: { entityId: true, action: true, actorId: true },
       })
     : [];
-  const actorIds = [...new Set(audits.map((row) => row.actorId))];
+  const shipperIds = [...new Set(slips.map((row) => row.shipperId).filter(Boolean))];
+  const actorIds = [...new Set([...audits.map((row) => row.actorId), ...shipperIds])];
   const staff = actorIds.length
     ? await prisma.staff.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } })
     : [];
@@ -888,9 +1191,11 @@ export async function listOrderDeliveryHistory(user: User, projectId: string, or
         postedAt: phieu.postedAt?.toISOString() ?? "",
         expectedAt: phieu.expectedAt?.toISOString() ?? "",
         destinationLabel: nhanNoiNhan(phieu.toKind || "cong_trinh", order.project.name, workshopName),
-        shipperName: giaoBoi.get(phieu.id) || "",
+        shipperName: (phieu.shipperId && tenNhanVien.get(phieu.shipperId)) || giaoBoi.get(phieu.id) || "",
         receiverName: nhanBoi.get(phieu.id) || "",
         supplierName: phieu.partner?.name || "",
+        carrierName: phieu.carrier?.name || "",
+        freightAmount: phieu.freightAmount === null ? null : Number(phieu.freightAmount),
         lineCount: lines.length,
         amount: lines.reduce((tong, dong) => tong + dong.amount, 0),
         photos: phieu.photos.map((anh) => ({

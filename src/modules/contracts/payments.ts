@@ -4,7 +4,7 @@ import { AppError } from "@/shared/errors";
 import { assertAny, assertOwn } from "@/modules/system/access";
 import { writeAudit } from "@/modules/system/audit";
 import { chuanNoiDungHopDong } from "@/modules/contracts/document";
-import { paymentFormTemplates, paymentStatuses } from "@/modules/contracts/labels";
+import { chuanLoaiThanhToan, paymentFormTemplates, paymentStatuses } from "@/modules/contracts/labels";
 import { soPhanTramThanhToan } from "@/modules/quotations/document";
 import { kiemMotTep, loaiNoiDung, tieuDeTaiXuong } from "@/modules/projects/document-check";
 import { docTep, ghiTep, khoaMoi, noiLuuHienTai, xoaTep, type NoiLuu } from "@/modules/projects/document-store";
@@ -32,10 +32,17 @@ function optionalPercent(value: unknown) {
 function optionalAmount(value: unknown) {
   if (value === null || value === undefined || value === "") return null;
   const number = Number(value);
-  if (!Number.isInteger(number) || number < 0) {
+  if (!Number.isSafeInteger(number) || number < 0) {
     throw new AppError("Số tiền phải là số nguyên không âm hoặc để trống.", 400);
   }
-  return number;
+  return BigInt(number);
+}
+
+function tienSo(value: bigint | null) {
+  if (value === null) return null;
+  const tien = Number(value);
+  if (!Number.isSafeInteger(tien)) throw new AppError("Số tiền không đọc được.", 500);
+  return tien;
 }
 
 function noiCuaBanGhi(store: string): NoiLuu {
@@ -46,7 +53,7 @@ function mapPayment<T extends {
   id: string;
   name: string;
   percent: number | null;
-  amount: number | null;
+  amount: bigint | null;
   formTemplate: string;
   status: string;
   note: string;
@@ -57,8 +64,8 @@ function mapPayment<T extends {
     id: row.id,
     name: row.name,
     percent: row.percent,
-    amount: row.amount,
-    formTemplate: laBieuMau(row.formTemplate) ? row.formTemplate : "de_nghi_tam_ung",
+    amount: tienSo(row.amount),
+    formTemplate: chuanLoaiThanhToan(row.formTemplate),
     status: laTrangThai(row.status) ? row.status : "chua_thu",
     note: row.note,
     sortOrder: row.sortOrder,
@@ -92,10 +99,35 @@ async function loadHopDong(user: User, contractId: string) {
   return row;
 }
 
+/**
+ * Tiền một đợt đã thu. Ưu tiên số tiền đã ghi; nếu trống thì % × giá trị hợp đồng,
+ * hợp đồng không có giá thì dùng giá trị quyết toán của công trình.
+ */
+export function tienDotDaThu(
+  dot: { amount: bigint | number | null; percent: number | null },
+  giaTriHopDong: number,
+  giaTriQuyetToan: number,
+) {
+  const daGhi = Number(dot.amount ?? 0);
+  if (daGhi > 0) return daGhi;
+  const goc = giaTriHopDong > 0 ? giaTriHopDong : giaTriQuyetToan;
+  if (dot.percent != null && dot.percent > 0 && goc > 0) return Math.round((goc * dot.percent) / 100);
+  return 0;
+}
+
+/** Tạm ứng theo loại đợt; tên bắt đầu bằng «Tạm ứng» vẫn tính tạm ứng dù loại đang để thanh toán. */
+export function laDotTamUng(formTemplate: string, name: string) {
+  if (chuanLoaiThanhToan(formTemplate) === "tam_ung") return true;
+  const ten = name.replace(/^[\s\-–]+/, "").trim().toLocaleLowerCase("vi");
+  return ten.startsWith("tạm ứng");
+}
+
 /** Tính số tiền từ % × giá trị sau thuế trên nội dung HĐ (nếu có). */
 function soTienTuPhanTram(percent: number | null, giaTriSauThue: number) {
   if (percent === null || giaTriSauThue <= 0) return null;
-  return Math.round((giaTriSauThue * percent) / 100);
+  const tien = Math.round((giaTriSauThue * percent) / 100);
+  if (!Number.isSafeInteger(tien) || tien < 0) return null;
+  return BigInt(tien);
 }
 
 /**
@@ -118,7 +150,7 @@ async function damBaoDotTuDieuKhoan(contractId: string, contentJson: unknown, pa
         name: term.content.trim() || `Đợt ${index + 1}`,
         percent: safePercent,
         amount: soTienTuPhanTram(safePercent, giaTri),
-        formTemplate: index === 0 ? "de_nghi_tam_ung" : "de_nghi_thanh_toan",
+        formTemplate: index === 0 ? "tam_ung" : "thanh_toan",
         status: "chua_thu",
         note: "",
         sortOrder: index + 1,
@@ -149,7 +181,7 @@ export async function createContractPayment(user: User, contractId: string, body
   if (!name) throw new AppError("Cần nội dung tạm ứng / đợt thanh toán.", 400);
   const percent = optionalPercent(body.percent);
   const amount = optionalAmount(body.amount);
-  const formTemplate = laBieuMau(body.formTemplate) ? body.formTemplate : "de_nghi_tam_ung";
+  const formTemplate = laBieuMau(body.formTemplate) ? body.formTemplate : "tam_ung";
   const status = laTrangThai(body.status) ? body.status : "chua_thu";
   const cuoi = await prisma.contractPayment.findFirst({
     where: { contractId },
@@ -187,7 +219,7 @@ export async function updateContractPayment(
   const data: {
     name?: string;
     percent?: number | null;
-    amount?: number | null;
+    amount?: bigint | null;
     formTemplate?: string;
     status?: string;
     note?: string;
@@ -202,7 +234,7 @@ export async function updateContractPayment(
   if (body.percent !== undefined) data.percent = optionalPercent(body.percent);
   if (body.amount !== undefined) data.amount = optionalAmount(body.amount);
   if (body.formTemplate !== undefined) {
-    if (!laBieuMau(body.formTemplate)) throw new AppError("Biểu mẫu tạm ứng không hợp lệ.", 400);
+    if (!laBieuMau(body.formTemplate)) throw new AppError("Loại thanh toán không hợp lệ.", 400);
     data.formTemplate = body.formTemplate;
   }
   if (body.status !== undefined) {

@@ -223,8 +223,13 @@ model Project {
   items      ProjectItem[]
   orders     ProjectOrder[]
   costs      ProjectCost[]
+  invoices   ProjectInvoice[]
   supplyRequests FieldSupplyRequest[]
   progressReports FieldProgressReport[]
+  /// Mốc % gia công / thanh quyết toán (báo cáo xưởng hoặc hồ sơ).
+  progressMarks ProjectProgressMark[]
+  /// Dòng bảng quyết toán (khối lượng nghiệm thu thực tế — có thể lệch hạng mục).
+  settlementLines ProjectSettlementLine[]
   documents ProjectDocument[]
   sharedCosts ProjectSharedCost[]
   fabricationContracts FabricationContract[]
@@ -232,6 +237,68 @@ model Project {
 
   @@index([customerId])
   @@index([ownerId])
+}
+
+/// Báo cáo tỷ lệ hoàn thành theo giai đoạn không đo bằng hạng mục (gia công, quyết toán).
+/// Luôn lấy bản mới nhất theo (projectId, stageKey).
+model ProjectProgressMark {
+  id         String   @id @default(cuid())
+  projectId  String
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// gia_cong | quyet_toan
+  stageKey   String
+  /// 0..10000 = 0%..100%.
+  ratioBps   Int
+  note       String   @default("")
+  reportedOn String   @default("")
+  reporterId String
+  createdAt  DateTime @default(now())
+
+  @@index([projectId, stageKey])
+  @@index([createdAt])
+}
+
+// Sổ hóa đơn đầu vào / đầu ra theo công trình. Phase 1: nhập tay, chưa gắn nguồn đơn/HĐ.
+model ProjectInvoice {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// dau_vao | dau_ra
+  kind          String
+  /// Số hóa đơn trên chứng từ.
+  invoiceNo     String   @default("")
+  /// Ký hiệu hóa đơn.
+  series        String   @default("")
+  issuedOn      String
+  /// doi_tac | khach_hang — bên trên hóa đơn.
+  partyKind     String   @default("")
+  /// id Partner hoặc Customer tùy partyKind.
+  partyId       String   @default("")
+  /// Tên snapshot lúc chọn (hiện list không phụ thuộc hồ sơ gốc).
+  partyName     String   @default("")
+  /// Giữ cột cũ; form không nhập — MST lấy từ hồ sơ đối tác/khách nếu cần sau này.
+  taxCode       String   @default("")
+  /// don_hang | gia_cong | van_chuyen | hop_dong — chứng từ gốc (Phase 2a).
+  sourceKind    String   @default("")
+  /// id đơn / HĐ gia công / HĐ vận chuyển / HĐ khách.
+  sourceId      String   @default("")
+  /// Nhãn snapshot để hiện list (mã · tên).
+  sourceLabel   String   @default("")
+  content       String   @default("")
+  amountPreTax  BigInt
+  vatAmount     BigInt
+  amountWithTax BigInt
+  /// chua_doi_chieu | khop | lech
+  matchStatus   String   @default("chua_doi_chieu")
+  matchNote     String   @default("")
+  note          String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([kind])
+  @@index([issuedOn])
 }
 
 // Phiếu đội thi công xin vật tư. Chưa phải phiếu kho và chưa trừ tồn.
@@ -299,6 +366,36 @@ model FieldProgressLine {
 
   @@index([reportId])
   @@index([itemId])
+}
+
+/// Dòng bảng quyết toán công trình — cấu trúc gần hạng mục, số liệu độc lập.
+model ProjectSettlementLine {
+  id            String   @id @default(cuid())
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sortOrder     Int
+  /// item | nhom
+  kind          String   @default("item")
+  symbol        String   @default("")
+  name          String
+  spec          String   @default("")
+  unit          String   @default("bộ")
+  widthMm       Int?
+  heightMm      Int?
+  /// Số bộ.
+  quantity      Int      @default(0)
+  /// Khối lượng m² ×1000.
+  quantityMilli Int      @default(0)
+  unitPrice     Int      @default(0)
+  accessories   Json     @default("[]")
+  note          String   @default("")
+  /// Neo hạng mục gốc khi «Lấy từ hạng mục» (không bắt buộc).
+  sourceItemId  String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([projectId, sortOrder])
+  @@index([projectId])
 }
 
 // Hạng mục của công trình. Đơn giá ở đây chưa phải giá ký hay giá quản trị của hợp đồng.
@@ -423,11 +520,54 @@ model ProjectOrder {
   // Phụ thu trên đơn: phí dịch vụ/cước… không nhập kho.
   surcharges   ProjectOrderSurcharge[]
   deliveries   StockSlip[]
+  /// Đợt chi vận hành cho NCC (độc lập đặt cọc ghi trên đơn).
+  payments     OrderPayment[]
 
   @@index([projectId])
   @@index([partnerId])
   @@index([status])
   @@index([projectId, fileHash])
+}
+
+/// Đợt chi cho nhà cung cấp theo đơn đặt hàng.
+model OrderPayment {
+  id           String             @id @default(cuid())
+  orderId      String
+  order        ProjectOrder       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// Nội dung / diễn giải đợt (vd. tạm ứng, quyết toán).
+  name         String
+  /// % 0–100 (không phải basis point).
+  percent      Int?
+  amount       Int?
+  /// Loại: tam_ung | thanh_toan | quyet_toan.
+  formTemplate String             @default("tam_ung")
+  /// chua_chi | da_chi | huy.
+  status       String             @default("chua_chi")
+  /// Ngày chi thực tế (YYYY-MM-DD). Để trống nếu chưa chi.
+  paidOn       String             @default("")
+  /// Nhân viên chi (Staff.id). Để trống nếu chưa chọn.
+  payerId      String             @default("")
+  note         String             @default("")
+  sortOrder    Int
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  files        OrderPaymentFile[]
+
+  @@index([orderId])
+}
+
+model OrderPaymentFile {
+  id         String       @id @default(cuid())
+  paymentId  String
+  payment    OrderPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  fileName   String
+  size       Int
+  kind       String       @default("pdf")
+  store      String       @default("may_chu")
+  storageKey String
+  createdAt  DateTime     @default(now())
+
+  @@index([paymentId])
 }
 
 // Phụ thu gắn đơn đặt hàng. Tính SL × đơn giá + VAT, cộng vào tổng thanh toán.
@@ -796,24 +936,26 @@ model Contract {
 }
 
 model ContractLine {
-  id              String         @id @default(cuid())
-  contractId      String
-  contract        Contract       @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  parentId        String?
-  parent          ContractLine?  @relation("CayPhamVi", fields: [parentId], references: [id])
-  children        ContractLine[] @relation("CayPhamVi")
-  kind            String
-  code            String         @default("")
-  name            String
-  unit            String         @default("bộ")
-  widthMm         Int?
-  heightMm        Int?
-  quantity        Int?
-  signedUnitPrice Int?
-  adminUnitPrice  Int?
-  taxBps          Int?
-  sortOrder       Int
-  note            String         @default("")
+  id               String            @id @default(cuid())
+  contractId       String
+  contract         Contract          @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  parentId         String?
+  parent           ContractLine?     @relation("CayPhamVi", fields: [parentId], references: [id])
+  children         ContractLine[]    @relation("CayPhamVi")
+  kind             String
+  code             String            @default("")
+  name             String
+  unit             String            @default("bộ")
+  widthMm          Int?
+  heightMm         Int?
+  quantity         Int?
+  signedUnitPrice  Int?
+  adminUnitPrice   Int?
+  taxBps           Int?
+  sortOrder        Int
+  note             String            @default("")
+  /// Dòng gia công neo vào hạng mục HĐ này.
+  fabricationLines FabricationLine[]
 
   @@index([contractId])
   @@index([parentId])
@@ -841,9 +983,10 @@ model ContractPayment {
   name         String
   /// % 0–100 (không phải basis point).
   percent      Int?
-  amount       Int?
-  /// Biểu mẫu: de_nghi_tam_ung | de_nghi_thanh_toan | khac.
-  formTemplate String                @default("de_nghi_tam_ung")
+  /// Đồng. BigInt vì Int4 chỉ tới ~2,1 tỷ, giá trị hợp đồng công trình vượt mức đó.
+  amount       BigInt?
+  /// Loại thanh toán: tam_ung | thanh_toan | quyet_toan.
+  formTemplate String                @default("tam_ung")
   /// chua_thu | dang_xu_ly | da_thu | huy.
   status       String                @default("chua_thu")
   note         String                @default("")
@@ -904,7 +1047,8 @@ model Partner {
   updatedAt           DateTime @updatedAt
   roles               PartnerRole[]
   contacts            PartnerContact[]
-  stockSlips          StockSlip[]
+  stockSlips          StockSlip[] @relation("PhieuNhaCungCap")
+  carrierSlips        StockSlip[] @relation("PhieuDoiTacGiao")
   orders              ProjectOrder[]
   fabricationContracts FabricationContract[]
   transportContracts TransportContract[]
@@ -974,7 +1118,14 @@ model StockSlip {
   status    String    @default("nhap")
   slipNo    String    @default("")
   partnerId String?
-  partner   Partner?  @relation(fields: [partnerId], references: [id])
+  partner   Partner?  @relation("PhieuNhaCungCap", fields: [partnerId], references: [id])
+  /// Đối tác vận tải chở phiếu này. Để trống nếu tự giao.
+  carrierId String?
+  carrier   Partner?  @relation("PhieuDoiTacGiao", fields: [carrierId], references: [id])
+  /// Cước phí vận chuyển (đồng). Để trống nếu chưa nhập.
+  freightAmount BigInt?
+  /// Nhân viên giao hàng — đại diện bên giao / ký biên bản. Staff.id; rỗng = chưa chọn.
+  shipperId String @default("")
   projectId String?
   project   Project?  @relation(fields: [projectId], references: [id])
   orderId   String?
@@ -1002,6 +1153,8 @@ model StockSlip {
   @@index([status])
   @@index([projectId])
   @@index([partnerId])
+  @@index([carrierId])
+  @@index([shipperId])
   @@index([orderId])
   @@index([fabricationContractId])
 }
@@ -1096,6 +1249,8 @@ model FabricationContract {
   updatedAt  DateTime @updatedAt
   lines      FabricationLine[]
   advances   FabricationAdvance[]
+  /// Đợt chi vận hành cho xưởng (lịch + thực chi).
+  payments   FabricationPayment[]
   stockSlips StockSlip[]
 
   @@index([projectId])
@@ -1103,28 +1258,69 @@ model FabricationContract {
   @@index([status])
 }
 
-model FabricationLine {
-  id             String              @id @default(cuid())
-  contractId     String
-  contract       FabricationContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  sortOrder      Int
-  name           String
-  unit           String              @default("m2")
-  widthMm        Int                 @default(0)
-  heightMm       Int                 @default(0)
-  // Số tấm hoặc bộ, ×1000.
-  quantityMilli  Int                 @default(0)
-  // Diện tích m² ×1000. Nếu areaOverrideMilli có giá trị thì bằng areaOverrideMilli, ngược lại = rộng × cao × SL.
-  areaMilli      Int                 @default(0)
-  // Khối lượng m² ×1000 do người dùng nhập đè. Null = dùng công thức.
-  areaOverrideMilli Int?
-  unitPrice      Int                 @default(0)
-  amount         Int                 @default(0)
-  // VAT dòng ×100 (0 / 500 / 800 / 1000). Tiền thuế = amount × taxBps / 10000.
-  taxBps         Int                 @default(0)
-  note           String              @default("")
+/// Đợt chi cho xưởng gia công theo hợp đồng thuê gia công.
+model FabricationPayment {
+  id           String                   @id @default(cuid())
+  contractId   String
+  contract     FabricationContract      @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  name         String
+  percent      Int?
+  amount       Int?
+  /// tam_ung | thanh_toan | quyet_toan
+  formTemplate String                   @default("tam_ung")
+  /// chua_chi | da_chi | huy
+  status       String                   @default("chua_chi")
+  paidOn       String                   @default("")
+  payerId      String                   @default("")
+  note         String                   @default("")
+  sortOrder    Int
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
+  files        FabricationPaymentFile[]
 
   @@index([contractId])
+}
+
+model FabricationPaymentFile {
+  id         String             @id @default(cuid())
+  paymentId  String
+  payment    FabricationPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  fileName   String
+  size       Int
+  kind       String             @default("pdf")
+  store      String             @default("may_chu")
+  storageKey String
+  createdAt  DateTime           @default(now())
+
+  @@index([paymentId])
+}
+
+model FabricationLine {
+  id                String              @id @default(cuid())
+  contractId        String
+  contract          FabricationContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  /// Neo hạng mục hợp đồng khách (phạm vi HĐ hiện hành). Null = dòng cũ / ngoại lệ.
+  contractLineId    String?
+  contractLine      ContractLine?       @relation(fields: [contractLineId], references: [id], onDelete: SetNull)
+  sortOrder         Int
+  name              String
+  unit              String              @default("m2")
+  widthMm           Int                 @default(0)
+  heightMm          Int                 @default(0)
+  // Số tấm hoặc bộ, ×1000.
+  quantityMilli     Int                 @default(0)
+  // Diện tích m² ×1000. Nếu areaOverrideMilli có giá trị thì bằng areaOverrideMilli, ngược lại = rộng × cao × SL.
+  areaMilli         Int                 @default(0)
+  // Khối lượng m² ×1000 do người dùng nhập đè. Null = dùng công thức.
+  areaOverrideMilli Int?
+  unitPrice         Int                 @default(0)
+  amount            Int                 @default(0)
+  // VAT dòng ×100 (0 / 500 / 800 / 1000). Tiền thuế = amount × taxBps / 10000.
+  taxBps            Int                 @default(0)
+  note              String              @default("")
+
+  @@index([contractId])
+  @@index([contractLineId])
 }
 
 model FabricationAdvance {

@@ -6,6 +6,7 @@ import { requireUser } from "@/shared/auth/session";
 import { rethrowPage } from "@/shared/page";
 import { customerOptions, listStaff } from "@/modules/customers/service";
 import { ProjectBoard } from "@/modules/projects/project-board";
+import { mapTienDoPhanTram } from "@/modules/projects/progress";
 import { listProjects, vatMacDinhCongTy } from "@/modules/projects/service";
 
 export const metadata: Metadata = { title: "Công trình" };
@@ -44,6 +45,12 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
   const canEditTransport = hasAnyCapability(user, ["transport.create", "transport.update", "projects.update", "projects.create"]);
   const staff = await listStaff();
   const names = new Map(staff.map((item) => [item.id, item.name]));
+  let tienDoMap = new Map<string, number>();
+  try {
+    tienDoMap = await mapTienDoPhanTram(rows.map((row) => row.id));
+  } catch {
+    // Trang list vẫn mở được nếu tính tiến độ lỗi tạm thời.
+  }
   const defaultVatPercent = await vatMacDinhCongTy();
   let customers: Awaited<ReturnType<typeof customerOptions>> = [];
   if (canCreate || canEdit) {
@@ -64,6 +71,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
       canEditFabrication={canEditFabrication}
       canSeeTransport={canSeeTransport}
       canEditTransport={canEditTransport}
+      canEditPayment={hasAnyCapability(user, ["contracts.update", "contracts.create"])}
       canQuote={hasCapability(user, "quotations.create")}
       staff={staff.map((item) => ({ id: item.id, name: item.name }))}
       customers={customers}
@@ -87,6 +95,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
         startedOn: row.startedOn,
         endedOn: row.endedOn,
         vatPercent: row.vatPercent,
+        progressPercent: tienDoMap.get(row.id) ?? 5,
       }))}
     />
   );

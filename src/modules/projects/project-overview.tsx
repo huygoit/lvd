@@ -10,6 +10,10 @@ import { ProjectOrders } from "@/modules/projects/project-orders";
 import { ProjectDocuments } from "@/modules/projects/project-documents";
 import { ProjectFabrication } from "@/modules/projects/project-fabrication";
 import { ProjectTransport } from "@/modules/projects/project-transport";
+import { ProjectContractPayments } from "@/modules/projects/project-contract-payments";
+import { ProjectInvoices } from "@/modules/projects/project-invoices";
+import { ProjectProgressPanel } from "@/modules/projects/project-progress";
+import { ProjectSettlement, type QuyetToanActions } from "@/modules/projects/project-settlement";
 
 export function dateLabel(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -20,14 +24,15 @@ export function dateLabel(value: string) {
 const tabs = [
   "Tổng quan",
   "Hạng mục",
-  "Đơn đặt hàng",
+  "Mua vật tư",
   "Vật tư công trình",
   "Gia công",
   "Vận chuyển",
-  "Thành viên",
+  "Đội thi công",
   "Hóa đơn",
   "Chi phí",
   "Đợt thanh toán",
+  "Bảng quyết toán",
   "Tài liệu",
   "Ghi chú",
 ] as const;
@@ -43,11 +48,11 @@ export function ProjectOverview({
   canEditFabrication,
   canSeeTransport,
   canEditTransport,
-  canQuote,
-  onEdit,
-  onQuote,
+  canEditPayment,
   onHangMuc,
+  onQuyetToan,
   addLineRef,
+  quyetToanRef,
 }: {
   project: {
     id: string;
@@ -71,21 +76,32 @@ export function ProjectOverview({
   canEditFabrication: boolean;
   canSeeTransport: boolean;
   canEditTransport: boolean;
-  canQuote: boolean;
-  onEdit: () => void;
-  onQuote: () => void;
+  canEditPayment: boolean;
   onHangMuc: (active: boolean) => void;
+  onQuyetToan: (active: boolean) => void;
   addLineRef: RefObject<HangMucActions | null>;
+  quyetToanRef: RefObject<QuyetToanActions | null>;
 }) {
   const [tab, setTab] = useState<Tab>("Tổng quan");
   const hangMuc = tab === "Hạng mục";
+  const quyetToan = tab === "Bảng quyết toán";
 
-  // Báo cho board biết tab Hạng mục — chỉ trong effect, tránh setState lúc render.
+  // Báo cho board biết tab đang mở — chỉ trong effect, tránh setState lúc render.
   useEffect(() => {
     onHangMuc(hangMuc);
   }, [hangMuc, onHangMuc]);
 
-  useEffect(() => () => onHangMuc(false), [onHangMuc]);
+  useEffect(() => {
+    onQuyetToan(quyetToan);
+  }, [quyetToan, onQuyetToan]);
+
+  useEffect(
+    () => () => {
+      onHangMuc(false);
+      onQuyetToan(false);
+    },
+    [onHangMuc, onQuyetToan],
+  );
 
   return (
     <div className="w-full space-y-4">
@@ -105,17 +121,21 @@ export function ProjectOverview({
         ))}
       </div>
       {tab === "Tổng quan" ? (
-        <ProjectFinanceOverview
-          project={project}
-          canEdit={canEdit}
-          canQuote={canQuote}
-          onEdit={onEdit}
-          onQuote={onQuote}
-        />
+        <div className="space-y-4">
+          <ProjectProgressPanel projectId={project.id} />
+          <ProjectFinanceOverview project={project} />
+        </div>
       ) : tab === "Hạng mục" ? (
         <ProjectItems projectId={project.id} defaultOwnerId={project.ownerId} staff={staff} canEdit={canEdit} addLineRef={addLineRef} vatPercent={project.vatPercent} />
-      ) : tab === "Đơn đặt hàng" ? (
-        <ProjectOrders projectId={project.id} canEdit={canEdit} />
+      ) : tab === "Bảng quyết toán" ? (
+        <ProjectSettlement
+          projectId={project.id}
+          canEdit={canEdit}
+          vatPercent={project.vatPercent}
+          actionsRef={quyetToanRef}
+        />
+      ) : tab === "Mua vật tư" ? (
+        <ProjectOrders projectId={project.id} staff={staff} canEdit={canEdit} />
       ) : tab === "Vật tư công trình" ? (
         <ProjectMaterials projectId={project.id} />
       ) : tab === "Gia công" ? (
@@ -124,8 +144,12 @@ export function ProjectOverview({
           : <section className="rounded-xl border border-dashed border-line bg-soft px-4 py-16 text-center"><p className="text-sm text-muted">Bạn không có quyền xem hợp đồng gia công.</p></section>
       ) : tab === "Vận chuyển" ? (
         canSeeTransport
-          ? <ProjectTransport projectId={project.id} staff={staff} canEdit={canEditTransport} defaultPayerId={project.ownerId} />
+          ? <ProjectTransport projectId={project.id} canEdit={canEditTransport} />
           : <section className="rounded-xl border border-dashed border-line bg-soft px-4 py-16 text-center"><p className="text-sm text-muted">Bạn không có quyền xem hợp đồng vận chuyển.</p></section>
+      ) : tab === "Đợt thanh toán" ? (
+        <ProjectContractPayments projectId={project.id} canEdit={canEditPayment} />
+      ) : tab === "Hóa đơn" ? (
+        <ProjectInvoices projectId={project.id} canEdit={canEdit} />
       ) : tab === "Chi phí" ? (
         <ProjectCosts projectId={project.id} staff={staff} canEdit={canEdit} canSeeShared={canSeeShared} defaultPayerId={project.ownerId} />
       ) : tab === "Tài liệu" ? (
