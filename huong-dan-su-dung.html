@@ -6,282 +6,920 @@
   <title>Hướng dẫn sử dụng · Liên Việt Door</title>
   <style>
     :root {
-      --navy: #12324d;
-      --ink: #1c2834;
-      --muted: #5d6b78;
-      --line: #d9e1e8;
-      --page: #f4f7f8;
-      --card: #ffffff;
-      --accent: #0f6e6b;
-      --soft: #eef5f4;
+      --navy: #0b3a4a;
+      --teal: #0e7490;
+      --ink: #16323c;
+      --muted: #5b7380;
+      --line: #d7e6ec;
+      --bg: #f4fafb;
+      --card: #fff;
+      --warn: #8a5a00;
+      --warnbg: #fff7e8;
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
       color: var(--ink);
-      background: var(--page);
-      font-family: "Segoe UI", Arial, sans-serif;
-      line-height: 1.55;
+      background: var(--bg);
+      font: 16px/1.65 "Segoe UI", Tahoma, sans-serif;
     }
-    a { color: var(--accent); }
-    .wrap { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
+    .wrap { display: grid; grid-template-columns: 280px 1fr; min-height: 100vh; }
+    nav {
+      position: sticky; top: 0; height: 100vh; overflow: auto;
+      background: var(--navy); color: #e7f4f7; padding: 22px 16px 40px;
+    }
+    nav .brand { font-weight: 700; letter-spacing: .04em; margin: 0 0 4px; }
+    nav .sub { color: #b7d5de; font-size: 13px; margin: 0 0 16px; }
+    nav a { display: block; color: #d5eef3; text-decoration: none; padding: 5px 8px; border-radius: 6px; font-size: 14px; }
+    nav a:hover { background: rgba(255,255,255,.08); }
+    nav .g { margin: 14px 8px 4px; color: #8fb8c4; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+    main { padding: 28px 36px 80px; max-width: 1080px; }
     header.hero {
-      background: var(--navy);
-      color: white;
-      padding: 48px 20px 40px;
+      background: linear-gradient(135deg, #0b3a4a, #0e7490);
+      color: white; border-radius: 18px; padding: 28px 30px; margin-bottom: 22px;
     }
-    header.hero .wrap { padding: 0; }
-    .eyebrow { letter-spacing: 0.12em; text-transform: uppercase; font-size: 12px; opacity: 0.8; }
-    h1 { margin: 8px 0 10px; font-size: 36px; line-height: 1.2; }
-    .lead { max-width: 680px; font-size: 18px; opacity: 0.92; }
-    nav.toc {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      padding: 18px 22px;
-      margin: 24px 0;
-    }
-    nav.toc ol { margin: 8px 0 0; padding-left: 20px; }
-    nav.toc li { margin: 4px 0; }
-    section {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      padding: 22px 24px;
-      margin: 16px 0;
-    }
-    h2 { margin: 0 0 10px; color: var(--navy); font-size: 24px; }
-    h3 { margin: 18px 0 8px; font-size: 17px; }
-    p, li { font-size: 15.5px; }
+    header.hero h1 { margin: 0 0 8px; font-size: 30px; }
+    header.hero p { margin: 0; color: #d7eef3; }
+    h2 { margin: 36px 0 10px; font-size: 24px; color: var(--navy); border-bottom: 2px solid var(--line); padding-bottom: 6px; }
+    h3 { margin: 22px 0 8px; font-size: 18px; color: #0f4c5c; }
+    p, li { color: var(--ink); }
+    .lead { color: var(--muted); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin: 12px 0; }
     .note, .warn {
-      border-radius: 12px;
-      padding: 12px 14px;
-      margin: 12px 0;
+      border-radius: 12px; padding: 12px 14px; margin: 12px 0;
     }
-    .note { background: var(--soft); }
-    .warn { background: #fff6e8; }
-    table { width: 100%; border-collapse: collapse; margin: 10px 0 4px; }
-    th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 8px 6px; vertical-align: top; font-size: 14.5px; }
-    th { color: var(--muted); font-weight: 600; }
-    .steps { padding-left: 20px; }
-    .steps li { margin: 6px 0; }
-    footer { color: var(--muted); font-size: 13px; margin-top: 28px; }
+    .note { background: #eef8fb; border: 1px solid #c5e4ee; }
+    .warn { background: var(--warnbg); border: 1px solid #f0d7a6; color: var(--warn); }
+    figure { margin: 14px 0 20px; background: white; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+    figure img { display: block; width: 100%; height: auto; background: #eef5f7; }
+    figcaption { padding: 8px 12px 10px; color: var(--muted); font-size: 13px; }
+    ol.steps, ul.plain { padding-left: 22px; }
+    ol.steps li { margin: 6px 0; }
+    table { width: 100%; border-collapse: collapse; background: white; margin: 10px 0 16px; }
+    th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: #e7f4f7; }
+    .toc-mobile { display: none; }
+    @media (max-width: 900px) {
+      .wrap { grid-template-columns: 1fr; }
+      nav { position: relative; height: auto; }
+      main { padding: 18px 14px 50px; }
+    }
     @media print {
-      body { background: white; }
-      header.hero { padding: 24px 0; }
-      section, nav.toc { break-inside: avoid; border: none; padding: 8px 0; }
-      a { color: inherit; text-decoration: none; }
+      nav { display: none; }
+      .wrap { display: block; }
+      figure { break-inside: avoid; }
     }
   </style>
 </head>
 <body>
-  <header class="hero">
-    <div class="wrap">
-      <div class="eyebrow">Công ty TNHH Liên Việt Door</div>
-      <h1>Hướng dẫn sử dụng hệ thống quản lý</h1>
-      <p class="lead">Tài liệu dành cho người dùng nội bộ. Hệ thống theo dõi khách hàng, công trình, báo giá, hợp đồng, mua vật tư, hiện trường và thu chi trên một hồ sơ công trình.</p>
-    </div>
-  </header>
-
-  <main class="wrap">
-    <nav class="toc">
-      <strong>Nội dung</strong>
-      <ol>
-        <li><a href="#bat-dau">Bắt đầu</a></li>
-        <li><a href="#luong">Luồng làm việc chính</a></li>
-        <li><a href="#khach">Khách hàng</a></li>
-        <li><a href="#cong-trinh">Công trình</a></li>
-        <li><a href="#bao-gia">Báo giá</a></li>
-        <li><a href="#hop-dong">Hợp đồng</a></li>
-        <li><a href="#cung-ung">Đối tác, vật tư và kho</a></li>
-        <li><a href="#hien-truong">Hiện trường</a></li>
-        <li><a href="#tai-chinh">Thu chi và công nợ</a></li>
-        <li><a href="#he-thong">Nhân sự và hệ thống</a></li>
-        <li><a href="#quyen">Tài khoản và quyền</a></li>
-      </ol>
+  <div class="wrap">
+    <nav>
+      <p class="brand">LIÊN VIỆT DOOR</p>
+      <p class="sub">Hướng dẫn cho người mới</p>
+      <a href="#mo-dau">Cách dùng tài liệu</a>
+      <a href="#dang-nhap">Đăng nhập và thanh trên</a>
+      <a href="#tong-quan">Tổng quan</a>
+      <a href="#luong">Luồng một công trình</a>
+      <div class="g">Kinh doanh</div>
+      <a href="#khach-hang">Khách hàng</a>
+      <a href="#bao-gia">Báo giá</a>
+      <a href="#hop-dong">Hợp đồng</a>
+      <div class="g">Công trình</div>
+      <a href="#cong-trinh">Danh sách và hồ sơ</a>
+      <a href="#tab-cong-trinh">Các tab bên trong</a>
+      <div class="g">Vận hành</div>
+      <a href="#cung-ung">Cung ứng và kho</a>
+      <a href="#thi-cong">Thi công và hiện trường</a>
+      <a href="#tai-chinh">Thu chi và công nợ</a>
+      <a href="#nhan-su">Nhân sự</a>
+      <div class="g">Hệ thống</div>
+      <a href="#he-thong">Menu hệ thống</a>
+      <a href="#cai-dat">Từng trang cài đặt</a>
+      <a href="#nho">Những điểm cần nhớ</a>
     </nav>
+    <main>
+      <header class="hero">
+        <h1>Hướng dẫn sử dụng phần mềm</h1>
+        <p>Dành cho người mới bắt đầu. Mỗi chức năng có việc cần làm, nút cần bấm, và logic hệ thống tự xử lý.</p>
+      </header>
 
-    <section id="bat-dau">
-      <h2>1. Bắt đầu</h2>
-      <p>Mở địa chỉ hệ thống do quản trị cung cấp. Đăng nhập bằng tên tài khoản và mật khẩu. Sau khi vào, tên người dùng nằm ở góc trên bên phải.</p>
-      <h3>Những việc làm được ngay trên thanh trên</h3>
-      <ul>
-        <li><strong>Tìm kiếm:</strong> gõ ít nhất 2 ký tự để tìm khách hàng, công trình hoặc báo giá.</li>
-        <li><strong>Thông báo:</strong> xem việc cần duyệt hoặc cần xử lý.</li>
-        <li><strong>Menu:</strong> các nhóm Tổng quan, Kinh doanh, Nhân sự, Công trình, Cung ứng, Thi công, Tài chính. Mục Hệ thống nằm ở góc phải, cạnh tên tài khoản.</li>
-      </ul>
-      <div class="note">Menu chỉ hiện những chức năng đã mở và đúng quyền của tài khoản. Mục chưa triển khai được ẩn.</div>
-    </section>
+      <section id="mo-dau">
+        <h2>1. Cách dùng tài liệu này</h2>
+        <p>Mở file <strong>huong-dan-su-dung.html</strong> bằng trình duyệt. Giữ nguyên thư mục <strong>huong-dan</strong> nằm cạnh file, vì toàn bộ ảnh nằm trong thư mục đó. Nếu chỉ gửi mỗi file HTML, ảnh sẽ không hiện.</p>
+        <div class="note">Ảnh trong tài liệu chụp từ hệ thống đang chạy. Tên hồ sơ, số tiền và tên đăng nhập trên ảnh là dữ liệu tại thời điểm chụp, dùng để nhận ra đúng màn hình. Khi làm việc thật, hãy nhập dữ liệu của công trình thật.</div>
+        <div class="card">
+          <p>Menu bên trái hoặc phía trên chỉ hiện những mục tài khoản của bạn được phép vào. Tài khoản quản trị thấy nhiều mục hơn tài khoản kinh doanh hoặc kỹ thuật. Nếu bạn không thấy một mục trong hướng dẫn, hãy hỏi người quản trị kiểm tra vai trò.</p>
+        </div>
+        <p>Trên mỗi danh sách, cách làm chung là:</p>
+        <ol class="steps">
+          <li>Gõ từ khóa vào ô tìm, chọn bộ lọc nếu có, rồi bấm <strong>Lọc</strong>.</li>
+          <li>Bấm mã hoặc tên để mở hồ sơ.</li>
+          <li>Bấm <strong>Sửa</strong> khi cần chỉnh. Bấm <strong>Lưu</strong> ở cuối khung mới ghi nhận.</li>
+          <li>Bấm <strong>Đóng</strong> hoặc dấu X để thoát. Nếu đang soạn mà chưa lưu, hệ thống có thể hỏi trước khi bỏ.</li>
+        </ol>
+      </section>
 
-    <section id="luong">
-      <h2>2. Luồng làm việc chính</h2>
-      <ol class="steps">
-        <li>Tạo hồ sơ khách hàng.</li>
-        <li>Tạo công trình gắn với khách đó.</li>
-        <li>Nhập hạng mục, rồi lập báo giá.</li>
-        <li>Gửi duyệt nội bộ, gửi khách, ghi nhận khách chấp thuận.</li>
-        <li>Soạn hợp đồng từ báo giá đã chấp thuận. Mỗi công trình chỉ có một hợp đồng.</li>
-        <li>Ký hợp đồng. Công trình chuyển sang Đang thi công.</li>
-        <li>Theo dõi mua vật tư, chi phí, hóa đơn và các đợt thu.</li>
-        <li>Lập bảng quyết toán, lưu nháp, rồi chốt khi số liệu đã thống nhất.</li>
-      </ol>
-      <table>
-        <thead><tr><th>Trạng thái công trình</th><th>Khi nào xuất hiện</th></tr></thead>
-        <tbody>
-          <tr><td>Đang khảo sát</td><td>Công trình mới tạo, chưa có báo giá.</td></tr>
-          <tr><td>Đang báo giá</td><td>Đã có báo giá.</td></tr>
-          <tr><td>Đang soạn hợp đồng</td><td>Đã lập hợp đồng, chưa ký.</td></tr>
-          <tr><td>Đang thi công</td><td>Hợp đồng đã ký.</td></tr>
-          <tr><td>Đã quyết toán</td><td>Đã chốt bảng quyết toán, hoặc hợp đồng đã thanh lý.</td></tr>
-          <tr><td>Không triển khai</td><td>Công trình dừng, hệ thống không tự đổi trạng thái nữa.</td></tr>
-        </tbody>
-      </table>
-      <p>Tiến độ công trình là tỷ lệ hoàn thành theo các mốc báo giá, ký hợp đồng, giao vật tư, gia công, lắp đặt và thu đợt quyết toán. Trạng thái và tiến độ đi cùng nhau nhưng không thay thế nhau.</p>
-    </section>
+      <section id="dang-nhap">
+        <h2>2. Đăng nhập và thanh trên cùng</h2>
+        <h3>2.1. Đăng nhập</h3>
+        <ol class="steps">
+          <li>Mở địa chỉ phần mềm do công ty cấp.</li>
+          <li>Nhập tên đăng nhập và mật khẩu. Tài khoản do quản trị tạo ở mục Người dùng.</li>
+          <li>Bấm đăng nhập. Nếu sai, màn hình báo lỗi và bạn nhập lại.</li>
+        </ol>
+        <figure>
+          <img src="huong-dan/anh/01-dang-nhap.png" alt="Màn hình đăng nhập" />
+          <figcaption>Màn hình đăng nhập. Người mới bắt đầu từ đây.</figcaption>
+        </figure>
 
-    <section id="khach">
-      <h2>3. Khách hàng</h2>
-      <p>Vào <strong>Kinh doanh → Khách hàng</strong>. Bấm <strong>Thêm khách hàng</strong>, nhập tên, mã số thuế, địa chỉ, người đại diện và người liên hệ.</p>
-      <p>Bấm tên khách để mở hồ sơ. Hồ sơ có ba phần: thông tin chung, danh sách công trình và danh sách báo giá. Số liệu trên hồ sơ lấy từ dữ liệu thật của khách đó.</p>
-      <div class="note">Nên nhập đủ điện thoại công ty. Số này được đưa lên bản in hợp đồng.</div>
-    </section>
+        <h3>2.2. Tài khoản đang dùng</h3>
+        <p>Góc trên bên phải hiện tên người đang đăng nhập và vai trò. Bấm vào tên để xem thông tin tài khoản và đăng xuất khi dùng xong máy chung.</p>
+        <figure>
+          <img src="huong-dan/anh/02-tai-khoan.png" alt="Menu tài khoản" />
+          <figcaption>Menu tài khoản ở góc phải. Đăng xuất nằm trong menu này.</figcaption>
+        </figure>
 
-    <section id="cong-trinh">
-      <h2>4. Công trình</h2>
-      <p>Vào <strong>Công trình → Danh sách công trình</strong>. Bấm <strong>Thêm công trình</strong>, chọn khách, nhập tên, địa điểm và thuế GTGT.</p>
-      <p>Bấm tên công trình để mở hồ sơ. Các tab đang dùng:</p>
-      <table>
-        <thead><tr><th>Tab</th><th>Việc làm</th></tr></thead>
-        <tbody>
-          <tr><td>Tổng quan</td><td>Xem giá trị, chi phí, lợi nhuận, đã thu và còn phải thu. Khi đã chốt quyết toán, có thể chuyển giữa giá trị hợp đồng và giá trị quyết toán.</td></tr>
-          <tr><td>Hạng mục</td><td>Nhập ký hiệu, nội dung, đơn vị, số lượng, đơn giá. Thành tiền tự tính khi rời ô.</td></tr>
-          <tr><td>Mua vật tư</td><td>Tạo đơn đặt hàng tay theo Nhôm, Kính hoặc Bộ/cái. Phải nhập mã hàng trước khi lưu. Bấm <strong>Lưu đơn</strong> thì đơn mới được giữ. Chọn <strong>Thoát không lưu</strong> thì đơn nháp bị bỏ.</td></tr>
-          <tr><td>Vật tư công trình</td><td>Xem vật tư đã gắn với công trình.</td></tr>
-          <tr><td>Gia công</td><td>Theo dõi hợp đồng gia công của công trình.</td></tr>
-          <tr><td>Vận chuyển</td><td>Theo dõi chuyến và hợp đồng vận chuyển.</td></tr>
-          <tr><td>Hóa đơn</td><td>Thêm hóa đơn đầu vào hoặc đầu ra. Hóa đơn đầu ra chọn hợp đồng khách; hệ thống điền sẵn tiền và VAT.</td></tr>
-          <tr><td>Chi phí</td><td>Ghi chi phí chung theo phần trăm doanh thu, hoặc chi phí khác như ăn ở, đi lại.</td></tr>
-          <tr><td>Đợt thanh toán</td><td>Theo dõi từng đợt thu theo hợp đồng, tải đề nghị tạm ứng hoặc thanh toán, đánh dấu đã thu.</td></tr>
-          <tr><td>Bảng quyết toán</td><td>Lập khối lượng và giá trị nghiệm thu. Có thể đồng bộ từ hạng mục, lưu nháp, tải biểu mẫu, rồi chốt.</td></tr>
-          <tr><td>Tài liệu</td><td>Tải hợp đồng, bản vẽ, biên bản. Mỗi file tối đa 20 MB.</td></tr>
-        </tbody>
-      </table>
-      <h3>Quyết toán</h3>
-      <ol class="steps">
-        <li>Mở tab <strong>Bảng quyết toán</strong>. Nếu bảng còn trống, hệ thống lấy sẵn từ hạng mục.</li>
-        <li>Sửa số liệu thực tế nếu khác hợp đồng.</li>
-        <li>Bấm <strong>Lưu nháp</strong> để giữ bản đang làm.</li>
-        <li>Khi đã thống nhất, bấm <strong>Lưu và chốt quyết toán</strong>. Từ lúc này, dự kiến thu, lợi nhuận và chi phí chung trên tổng quan lấy theo bảng đã chốt. Trạng thái công trình chuyển sang <strong>Đã quyết toán</strong>.</li>
-        <li>Tải <strong>Đề nghị quyết toán</strong>, <strong>Chi tiết giá trị quyết toán</strong> hoặc <strong>Biên bản quyết toán và thanh lý hợp đồng</strong> khi cần gửi hoặc lưu hồ sơ.</li>
-      </ol>
-      <div class="note">Trước khi chốt, tổng quan vẫn xem theo giá trị hợp đồng. Sau khi chốt, tổng quan lấy số theo bảng quyết toán và trạng thái công trình là Đã quyết toán.</div>
-    </section>
+        <h3>2.3. Tìm nhanh</h3>
+        <p>Ô tìm ở giữa thanh trên tìm khách hàng, công trình hoặc báo giá. Gõ ít nhất một phần tên hoặc mã, rồi bấm kết quả để mở đúng hồ sơ.</p>
+        <figure>
+          <img src="huong-dan/anh/105-tim-kiem.png" alt="Kết quả tìm kiếm" />
+          <figcaption>Gõ “An Phú” sẽ hiện khách hàng và công trình khớp. Bấm dòng kết quả để mở.</figcaption>
+        </figure>
 
-    <section id="bao-gia">
-      <h2>5. Báo giá</h2>
-      <p>Vào <strong>Kinh doanh → Báo giá</strong>, hoặc mở từ hồ sơ công trình khi công trình chưa có báo giá khách chấp thuận.</p>
-      <ol class="steps">
-        <li>Tạo báo giá, chọn khách và công trình.</li>
-        <li>Nhập từng dòng hàng, thuế, thời hạn, bảo hành và các đợt thanh toán.</li>
-        <li>Lưu, rồi gửi duyệt nội bộ.</li>
-        <li>Người có quyền duyệt sẽ duyệt hoặc yêu cầu sửa.</li>
-        <li>Sau khi duyệt, gửi khách và bấm <strong>Ghi nhận phản hồi</strong> khi khách chấp thuận hoặc từ chối.</li>
-        <li>In báo giá từ nút in trên hồ sơ báo giá. Bản in có thông tin khách, dòng hàng, VAT và số tiền bằng chữ.</li>
-      </ol>
-      <div class="warn">Nút lập báo giá trên công trình chỉ hiện khi chưa có báo giá nào được khách chấp thuận.</div>
-    </section>
+        <h3>2.4. Thông báo</h3>
+        <p>Biểu tượng chuông hiện số việc hoặc tin chưa đọc. Bấm chuông để xem danh sách, rồi bấm một dòng để đi tới việc cần xử lý.</p>
+        <figure>
+          <img src="huong-dan/anh/12-thong-bao.png" alt="Danh sách thông báo" />
+          <figcaption>Chuông thông báo. Số đỏ là số tin chưa đọc.</figcaption>
+        </figure>
 
-    <section id="hop-dong">
-      <h2>6. Hợp đồng</h2>
-      <p>Hệ thống giữ riêng ba loại: hợp đồng thi công theo mẫu Liên Việt Door, hợp đồng mua bán, và hợp đồng theo mẫu khách hàng đưa. Không dùng chung một mẫu cho cả ba.</p>
-      <h3>Lập hợp đồng thi công</h3>
-      <ol class="steps">
-        <li>Từ báo giá khách đã chấp thuận, bấm soạn hợp đồng.</li>
-        <li>Nhập tên hợp đồng, lưu. Hệ thống tạo hợp đồng và chuyển sang danh sách.</li>
-        <li>Mỗi công trình chỉ được một hợp đồng.</li>
-      </ol>
-      <h3>Trên danh sách và hồ sơ</h3>
-      <ul>
-        <li>Cột tên hợp đồng gồm cả số hợp đồng.</li>
-        <li>Bấm tên công trình để mở đúng hồ sơ công trình.</li>
-        <li>Tải biểu mẫu Excel hoặc PDF.</li>
-        <li>Hồ sơ hợp đồng có hai tab: <strong>Mẫu hợp đồng Liên Việt Door</strong> và <strong>Mẫu hợp đồng khách hàng</strong>. Tên hợp đồng và ngày ký dùng chung cho cả hai tab.</li>
-        <li>Trạng thái: Đang soạn, Chờ ký, Đã ký, Đã thanh lý. Muốn ghi Đã ký hoặc Đã thanh lý thì phải có ngày ký.</li>
-        <li>Khi đã ký, nội dung thương mại và file mẫu khách bị khóa.</li>
-      </ul>
-      <p>Nếu khách đưa mẫu riêng, mở tab mẫu khách và tải file PDF, Word hoặc Excel. Khi đã có file này, bản hợp đồng dùng mẫu khách.</p>
-    </section>
+        <h3>2.5. Các nhóm menu</h3>
+        <p>Thanh menu gồm Tổng quan và các nhóm Kinh doanh, Nhân sự, Công trình, Cung ứng, Thi công, Tài chính. Bấm tên nhóm để mở các mục con.</p>
+        <figure>
+          <img src="huong-dan/anh/04-menu-kinh-doanh.png" alt="Menu Kinh doanh" />
+          <figcaption>Kinh doanh gồm Khách hàng, Báo giá và Hợp đồng.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/05-menu-nhan-su.png" alt="Menu Nhân sự" />
+          <figcaption>Nhân sự gồm Nhân viên, Phòng ban, Chức vụ và Chức danh.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/06-menu-cong-trinh.png" alt="Menu Công trình" />
+          <figcaption>Công trình mở Danh sách công trình. Đây là nơi theo dõi từng hồ sơ.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/07-menu-cung-ung.png" alt="Menu Cung ứng" />
+          <figcaption>Cung ứng gồm Đối tác, Danh mục vật tư, Kho/vật tư, Nhận tại kho và Vận chuyển.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/08-menu-thi-cong.png" alt="Menu Thi công" />
+          <figcaption>Thi công trên tài khoản quản trị hiện Hiện trường và Nhận tại xưởng.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/09-menu-tai-chinh.png" alt="Menu Tài chính" />
+          <figcaption>Tài chính gồm Thu chi và Công nợ. Hai màn này chỉ xem và lọc, không nhập tiền trực tiếp.</figcaption>
+        </figure>
+        <p>Bánh răng cạnh tên tài khoản mở menu Hệ thống. Chỉ tài khoản có quyền quản trị mới thấy đủ các mục này.</p>
+        <figure>
+          <img src="huong-dan/anh/10-menu-he-thong.png" alt="Menu hệ thống" />
+          <figcaption>Menu hệ thống: hồ sơ công ty, cài đặt, sao lưu, hạng mục báo giá, cấu hình báo giá, biểu mẫu, vai trò và người dùng.</figcaption>
+        </figure>
+      </section>
 
-    <section id="cung-ung">
-      <h2>7. Đối tác, vật tư và kho</h2>
-      <h3>Đối tác</h3>
-      <p>Vào <strong>Cung ứng → Đối tác</strong>. Một công ty một hồ sơ, có thể gắn nhiều vai trò: nhà cung cấp, xưởng gia công, vận tải, khoán nhân công.</p>
-      <h3>Danh mục vật tư</h3>
-      <p>Vào <strong>Danh mục vật tư</strong> để thêm mã, nhóm, đơn vị và giá tham chiếu. Khi lưu đơn đặt hàng, hệ thống có thể tạo mã vật tư từ dòng hàng.</p>
-      <h3>Kho và nhận hàng</h3>
-      <ul>
-        <li><strong>Kho/vật tư:</strong> xem tồn theo chỗ đang giữ. Tồn tính từ phiếu.</li>
-        <li><strong>Nhận tại kho</strong> và <strong>Nhận tại xưởng:</strong> khi văn phòng bấm giao hàng, phiếu hiện ra để ghi số thực nhận.</li>
-      </ul>
-      <div class="note">Hàng đã giao tới công trình chưa mặc định là đã lắp hoặc đã dùng hết.</div>
-    </section>
+      <section id="tong-quan">
+        <h2>3. Tổng quan</h2>
+        <p>Bấm <strong>Tổng quan</strong> để về trang đầu. Tài khoản quản trị hoặc điều hành thấy bảng số liệu công ty. Có thể chọn Tháng này, Quý này hoặc Năm nay. Các ô cho biết doanh số, tiền thu, tiền chi, dòng tiền, phải thu, phải trả, lợi nhuận dự kiến và báo giá đã chốt.</p>
+        <figure>
+          <img src="huong-dan/anh/03-tong-quan.png" alt="Trang tổng quan" />
+          <figcaption>Trang tổng quan. Các thẻ phía trên mở nhanh công trình đang chạy, hợp đồng hiệu lực, báo giá đang mở và khách hàng.</figcaption>
+        </figure>
+        <p>Phía dưới có thêm bảng vận hành: khách mới, công trình đang mở, báo giá chờ duyệt, báo giá chờ khách, khách đã chấp thuận, khoản chấp thuận trong kỳ. Mỗi thẻ có <strong>Xem danh sách</strong>. Ba nút tắt là Tạo báo giá, Thêm công trình và Làm mới.</p>
+        <figure>
+          <img src="huong-dan/anh/11-bang-van-hanh.png" alt="Bảng vận hành" />
+          <figcaption>Bảng vận hành. Chọn khoảng ngày và người phụ trách rồi xem từng nhóm việc.</figcaption>
+        </figure>
+        <div class="note">Số trên tổng quan lấy từ dữ liệu đã nhập. Muốn số đúng thì phải ghi nhận đợt thu, đợt chi, hợp đồng và quyết toán ở đúng chỗ, không sửa tay trên trang tổng quan.</div>
+      </section>
 
-    <section id="hien-truong">
-      <h2>8. Hiện trường</h2>
-      <p>Vào <strong>Thi công → Hiện trường</strong>. Mỗi phiếu chỉ gắn một công trình.</p>
-      <ul>
-        <li><strong>Xác nhận vật tư công trình:</strong> khi hàng tới, ghi số thực nhận. Có thể kèm ảnh nếu quy trình yêu cầu.</li>
-        <li><strong>Yêu cầu vật tư công trình:</strong> chọn công trình, thêm dòng vật tư, gửi văn phòng. Phiếu này chưa trừ kho.</li>
-        <li><strong>Báo cáo tiến độ:</strong> ghi khối lượng đã làm theo hạng mục.</li>
-      </ul>
-      <p>Các nút hiện theo quyền của tài khoản. Tài khoản kỹ thuật có thể chỉ thấy phần xác nhận vật tư.</p>
-    </section>
+      <section id="luong">
+        <h2>4. Luồng làm việc của một công trình</h2>
+        <p>Người mới nên đi theo thứ tự sau. Mỗi bước có màn hình riêng, phần sau sẽ hướng dẫn chi tiết.</p>
+        <ol class="steps">
+          <li>Tạo khách hàng.</li>
+          <li>Tạo công trình và gắn đúng khách. Công trình mới bắt đầu ở trạng thái Đang khảo sát.</li>
+          <li>Lập báo giá, nhập từng dòng hạng mục ngay trên báo giá. Báo giá là nơi ghi khối lượng và đơn giá gửi khách.</li>
+          <li>Lưu nháp, gửi duyệt, người có quyền duyệt, rồi ghi nhận đã gửi khách và phản hồi của khách.</li>
+          <li>Khi khách đồng ý và báo giá đã duyệt, soạn hợp đồng. Mỗi công trình chỉ lập một hợp đồng khách.</li>
+          <li>Khi tạo hợp đồng, nếu công trình chưa có hạng mục thì hệ thống lấy các dòng từ báo giá đã chọn sang hạng mục công trình.</li>
+          <li>Đổi trạng thái hợp đồng: Đang soạn, Chờ ký, Đã ký, Đã thanh lý. Ký hợp đồng thì công trình chuyển sang Đang thi công.</li>
+          <li>Mua vật tư, theo dõi vật tư, gia công, vận chuyển, hóa đơn, chi phí và đợt thu của khách.</li>
+          <li>Lập bảng quyết toán. Lưu nháp chưa đổi số dự kiến thu. Chỉ khi bấm Lưu và chốt quyết toán thì dự kiến thu, lợi nhuận và chi phí chung mới lấy theo bảng quyết toán, và công trình chuyển sang Đã quyết toán.</li>
+        </ol>
+        <div class="warn">Không lập báo giá bằng cách lấy ngược từ hạng mục công trình. Hãy nhập dòng trên báo giá trước. Hạng mục công trình được lấy từ báo giá khi lập hợp đồng, nếu lúc đó công trình chưa có hạng mục.</div>
+      </section>
 
-    <section id="tai-chinh">
-      <h2>9. Thu chi và công nợ</h2>
-      <p><strong>Thu chi</strong> ghi tiền đã thu từ khách và đã chi cho đối tác theo từng đợt thực tế. Số trên sổ này không lấy từ hóa đơn.</p>
-      <p><strong>Công nợ</strong> xem phần còn phải thu và còn phải trả theo hợp đồng hoặc đơn hàng, sau khi trừ tiền đã thu hoặc đã chi.</p>
-      <div class="note">Muốn số thu đúng, vào tab Đợt thanh toán của công trình và đánh dấu đợt đã thu. Muốn số chi đúng, ghi đợt chi trên đơn hàng, gia công hoặc vận chuyển.</div>
-    </section>
+      <section id="khach-hang">
+        <h2>5. Khách hàng</h2>
+        <h3>5.1. Xem danh sách</h3>
+        <p>Vào Kinh doanh, chọn Khách hàng. Danh sách hiện mã, tên, loại, điện thoại và trạng thái. Có thể lọc theo loại và trạng thái Đang sử dụng hoặc Đã lưu trữ.</p>
+        <figure>
+          <img src="huong-dan/anh/13-khach-hang.png" alt="Danh sách khách hàng" />
+          <figcaption>Danh sách khách hàng. Bấm mã hoặc tên để mở hồ sơ.</figcaption>
+        </figure>
 
-    <section id="he-thong">
-      <h2>10. Nhân sự và hệ thống</h2>
-      <p>Nhóm <strong>Nhân sự</strong> quản lý nhân viên, phòng ban, chức vụ và chức danh.</p>
-      <p>Nhóm <strong>Hệ thống</strong> dành cho quản trị:</p>
-      <ul>
-        <li>Hồ sơ công ty: tên, mã số thuế, địa chỉ, liên lạc, logo. Thông tin này lên báo giá và hợp đồng.</li>
-        <li>Cấu hình báo giá và hạng mục báo giá.</li>
-        <li>Cài đặt biểu mẫu báo giá và hợp đồng.</li>
-        <li>Người dùng, vai trò và quyền.</li>
-        <li>Sao lưu: tạo bản dump dữ liệu kèm file đính kèm, lưu trên máy chủ.</li>
-      </ul>
-      <div class="warn">Chỉ quản trị mới sao lưu hoặc khôi phục. Khôi phục sẽ thay dữ liệu đang chạy, chỉ làm khi đã thống nhất.</div>
-    </section>
+        <h3>5.2. Thêm khách hàng</h3>
+        <ol class="steps">
+          <li>Bấm <strong>Thêm khách hàng</strong>.</li>
+          <li>Chọn Cá nhân hoặc Doanh nghiệp. Doanh nghiệp cần thêm thông tin kết hợp đồng và xuất hóa đơn.</li>
+          <li>Nhập tên, địa chỉ liên lạc, email, điện thoại.</li>
+          <li>Với doanh nghiệp, nhập mã số thuế, địa chỉ đăng ký, người đại diện, chức vụ, số tài khoản và ngân hàng.</li>
+          <li>Bấm <strong>Lưu</strong>. Hệ thống tự cấp mã dạng KH.</li>
+        </ol>
+        <figure>
+          <img src="huong-dan/anh/14-khach-hang-them.png" alt="Form thêm khách hàng" />
+          <figcaption>Form thêm khách hàng doanh nghiệp. Các ô hóa đơn và hợp đồng nằm trong khối Thông tin ký kết.</figcaption>
+        </figure>
+        <div class="note">Chức vụ của người đại diện chọn từ danh mục Chức danh. Nếu danh sách chức vụ trống, vào Nhân sự, mục Chức danh, để thêm trước.</div>
 
-    <section id="quyen">
-      <h2>11. Tài khoản và quyền</h2>
-      <table>
-        <thead><tr><th>Vai trò</th><th>Phạm vi thường dùng</th></tr></thead>
-        <tbody>
-          <tr><td>Quản trị hệ thống</td><td>Điều hành danh mục, người dùng và các phân hệ đang mở.</td></tr>
-          <tr><td>Kinh doanh</td><td>Khách hàng, công trình, báo giá và hợp đồng được giao.</td></tr>
-          <tr><td>Kỹ thuật</td><td>Xem công trình được giao và xác nhận vật tư tại hiện trường.</td></tr>
-        </tbody>
-      </table>
-      <p>Nếu mở một mục không được cấp quyền, hệ thống báo không có quyền xem và không gửi dữ liệu của mục đó.</p>
-      <h3>Việc nên làm trước khi gửi hồ sơ ra ngoài</h3>
-      <ul>
-        <li>Kiểm tra hồ sơ công ty và hồ sơ khách đã đủ tên, địa chỉ, mã số thuế, điện thoại.</li>
-        <li>Đối chiếu dòng hàng, thuế và các đợt thanh toán trên báo giá trước khi lập hợp đồng.</li>
-        <li>In thử báo giá hoặc hợp đồng để xem bản gửi khách.</li>
-        <li>Chỉ chốt quyết toán khi khối lượng và giá trị đã thống nhất.</li>
-      </ul>
-    </section>
+        <h3>5.3. Hồ sơ khách hàng</h3>
+        <p>Mở một khách để xem thông tin liên lạc, thông tin pháp lý và tài khoản. Trong hồ sơ có thể thêm người liên hệ, xem các công trình và các báo giá của khách đó.</p>
+        <figure>
+          <img src="huong-dan/anh/15-khach-hang-ho-so.png" alt="Hồ sơ khách hàng" />
+          <figcaption>Hồ sơ khách hàng. Từ đây sửa thông tin hoặc ngừng dùng khi không còn giao dịch.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/16-khach-hang-cong-trinh.png" alt="Công trình của khách" />
+          <figcaption>Tab công trình trong hồ sơ khách. Bấm tên công trình để mở hồ sơ công trình.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/17-khach-hang-bao-gia.png" alt="Báo giá của khách" />
+          <figcaption>Tab báo giá trong hồ sơ khách. Dùng để xem khách này đã có những báo giá nào.</figcaption>
+        </figure>
+      </section>
 
-    <footer>
-      Liên Việt Door · Hướng dẫn sử dụng hệ thống quản lý nội bộ · Bản dùng cho các chức năng đang mở.
-    </footer>
-  </main>
+      <section id="bao-gia">
+        <h2>6. Báo giá</h2>
+        <h3>6.1. Danh sách báo giá</h3>
+        <p>Vào Kinh doanh, chọn Báo giá. Danh sách hiện mã, khách, công trình, phiên bản, trạng thái nội bộ và phản hồi khách. Lọc theo trạng thái rồi bấm mã để mở.</p>
+        <figure>
+          <img src="huong-dan/anh/18-bao-gia-danh-sach.png" alt="Danh sách báo giá" />
+          <figcaption>Danh sách báo giá. Một báo giá có thể có nhiều phiên bản.</figcaption>
+        </figure>
+
+        <h3>6.2. Lập báo giá mới</h3>
+        <ol class="steps">
+          <li>Bấm lập báo giá, hoặc bấm <strong>Lưu và lập báo giá</strong> ngay sau khi tạo công trình.</li>
+          <li>Chọn khách hàng, rồi chọn công trình đã có hoặc tạo công trình mới ngay trên form.</li>
+          <li>Nhập tên công trình mới và địa điểm nếu tạo mới.</li>
+          <li>Có thể sửa hạng mục ngay, hoặc để trống rồi nhập dòng ở màn soạn.</li>
+          <li>Bấm <strong>Tạo báo giá</strong>.</li>
+        </ol>
+        <figure>
+          <img src="huong-dan/anh/19-bao-gia-lap.png" alt="Form lập báo giá" />
+          <figcaption>Form lập báo giá. Phải chọn khách trước khi chọn hoặc tạo công trình.</figcaption>
+        </figure>
+        <div class="note">Khi công trình đang ở Đang khảo sát và có báo giá đầu tiên, hệ thống chuyển công trình sang Đang báo giá. Các bước sau không bị kéo lùi.</div>
+
+        <h3>6.3. Soạn dòng hạng mục</h3>
+        <p>Báo giá nháp cho sửa. Mỗi dòng gồm ký hiệu, nội dung, đơn vị, rộng, cao, số lượng, khối lượng, đơn giá và thành tiền. Với đơn vị m2, khối lượng tính từ rộng, cao và số lượng. Nhập kích thước theo mm. Thêm nhóm để cộng nhóm, thêm dòng để thêm hạng mục chi tiết. Tổng cộng phía dưới là tổng trước thuế.</p>
+        <figure>
+          <img src="huong-dan/anh/24-bao-gia-nhap.png" alt="Báo giá nháp" />
+          <figcaption>Báo giá nháp. Nút Thêm nhóm hạng mục và Thêm dòng dùng để nhập nội dung gửi khách. Cuối trang có Lưu nháp, Lưu và gửi duyệt, Xem báo giá PDF.</figcaption>
+        </figure>
+        <p>Chọn thuế VAT ở góc phải: chưa bao gồm VAT, hoặc một suất cụ thể. Ghi chú và điều kiện thanh toán được nạp sẵn từ Cấu hình báo giá, vẫn sửa được trên từng báo giá.</p>
+
+        <h3>6.4. Điều kiện thương mại</h3>
+        <p>Mở khối Điều kiện thương mại để sửa hiệu lực theo số ngày, thời gian bảo hành và các đợt thanh toán. Tổng tỷ lệ các đợt phải bằng 100%.</p>
+        <figure>
+          <img src="huong-dan/anh/21-bao-gia-dieu-kien.png" alt="Điều kiện thương mại báo giá" />
+          <figcaption>Điều kiện thương mại. Các đợt này sẽ đi theo khi lập hợp đồng và khi theo dõi đợt thanh toán.</figcaption>
+        </figure>
+
+        <h3>6.5. Gửi duyệt và khóa nội dung</h3>
+        <ol class="steps">
+          <li>Khi soạn xong, bấm <strong>Lưu nháp</strong> nếu còn sửa tiếp, hoặc <strong>Lưu và gửi duyệt</strong> để chuyển sang Chờ duyệt.</li>
+          <li>Người có quyền duyệt mở báo giá đang chờ, rồi duyệt hoặc yêu cầu sửa. Người trình có thể rút lại khi còn chờ duyệt.</li>
+          <li>Khi đã duyệt, nội dung bị khóa. Muốn sửa giá hoặc khối lượng thì tạo phiên bản mới. Phiên bản cũ được giữ lại.</li>
+        </ol>
+        <figure>
+          <img src="huong-dan/anh/20-bao-gia-soan.png" alt="Báo giá đã duyệt" />
+          <figcaption>Báo giá đã duyệt và khách đã đồng ý. Nội dung chỉ xem. Cuối trang có Gửi Zalo, Gửi email và Xem báo giá PDF.</figcaption>
+        </figure>
+
+        <h3>6.6. Gửi khách, phản hồi và các thao tác khác</h3>
+        <p>Chỉ phiên bản đã duyệt mới ghi nhận gửi khách. Gửi Zalo hoặc Gửi email dùng để ghi nhận lần gửi, đồng thời mở cách gửi tương ứng. Trong khối Thao tác khác có:</p>
+        <ul class="plain">
+          <li><strong>Ghi thêm lần gửi</strong>: ghi nhận đã gửi thêm một lần.</li>
+          <li><strong>Phiên bản mới</strong>: tạo bản sửa khi bản đã duyệt không còn sửa trực tiếp được.</li>
+          <li><strong>Sao chép sang hồ sơ khác</strong>: dùng lại nội dung cho công trình khác.</li>
+        </ul>
+        <p>Phản hồi khách gồm chưa gửi, đã gửi, đang thương lượng, khách đồng ý, từ chối, hoặc đã thay bằng phiên bản khác. Chỉ lập hợp đồng khi báo giá đã duyệt.</p>
+        <figure>
+          <img src="huong-dan/anh/22-bao-gia-thao-tac.png" alt="Thao tác khác trên báo giá" />
+          <figcaption>Khối thao tác khác và lịch sử duyệt. Đây là nơi tạo phiên bản mới hoặc sao chép báo giá.</figcaption>
+        </figure>
+
+        <h3>6.7. Xem và in PDF</h3>
+        <p>Bấm <strong>Xem báo giá PDF</strong> để mở bản in. Bản in lấy mẫu Excel đang dùng, logo và thông tin công ty. Từ trang in có thể in hoặc lưu PDF bằng chức năng in của trình duyệt.</p>
+        <figure>
+          <img src="huong-dan/anh/23-bao-gia-in.png" alt="Bản in báo giá" />
+          <figcaption>Bản in báo giá. Kiểm tra tên khách, hạng mục, tổng tiền và điều kiện trước khi gửi.</figcaption>
+        </figure>
+      </section>
+
+      <section id="hop-dong">
+        <h2>7. Hợp đồng</h2>
+        <h3>7.1. Ba loại hợp đồng trên danh sách</h3>
+        <p>Vào Kinh doanh, chọn Hợp đồng. Danh sách có ba tab riêng, không gộp làm một:</p>
+        <ul class="plain">
+          <li><strong>Hợp đồng thi công</strong>: hợp đồng với khách.</li>
+          <li><strong>Hợp đồng gia công</strong>: hợp đồng thuê xưởng.</li>
+          <li><strong>Hợp đồng vận chuyển</strong>: hợp đồng thuê xe.</li>
+        </ul>
+        <figure>
+          <img src="huong-dan/anh/25-hop-dong-danh-sach.png" alt="Danh sách hợp đồng thi công" />
+          <figcaption>Danh sách hợp đồng thi công. Cột Tên hợp đồng gồm số và tên. Cột Biểu mẫu có nút tải Excel hoặc PDF.</figcaption>
+        </figure>
+
+        <h3>7.2. Thêm hợp đồng thi công</h3>
+        <ol class="steps">
+          <li>Ở tab Hợp đồng thi công, bấm thêm hợp đồng.</li>
+          <li>Chọn công trình. Chỉ hiện công trình chưa có hợp đồng khách.</li>
+          <li>Khách hàng lấy theo công trình. Có thể sửa tên hợp đồng và chọn ngày ký.</li>
+          <li>Bấm <strong>Tạo hợp đồng</strong>.</li>
+        </ol>
+        <figure>
+          <img src="huong-dan/anh/29-hop-dong-them.png" alt="Form thêm hợp đồng thi công" />
+          <figcaption>Form thêm hợp đồng thi công. Danh sách công trình chỉ gồm hồ sơ chưa có hợp đồng.</figcaption>
+        </figure>
+        <div class="note">Cũng có thể soạn hợp đồng từ báo giá đã duyệt. Khi lưu, hệ thống tạo hợp đồng rồi đưa về danh sách. Nếu công trình chưa có hạng mục, các dòng được lấy từ báo giá đó.</div>
+
+        <h3>7.3. Hai mẫu trên cùng một hợp đồng</h3>
+        <p>Mở một hợp đồng để thấy tên, ngày ký và trạng thái dùng chung. Bên dưới có hai tab:</p>
+        <ul class="plain">
+          <li><strong>Mẫu hợp đồng Liên Việt Door</strong>: bản soạn theo mẫu công ty, xuất PDF hoặc tải biểu mẫu.</li>
+          <li><strong>Mẫu hợp đồng khách hàng</strong>: nơi tải file khách đưa lên, rồi tải lại khi cần.</li>
+        </ul>
+        <p>Đổi trạng thái rồi bấm <strong>Chỉnh sửa</strong> hoặc nút lưu trạng thái tùy màn hình đang hiện. Bốn trạng thái là Đang soạn, Chờ ký, Đã ký và Đã thanh lý. Khi đã ký hoặc đã thanh lý, nội dung thương mại và file mẫu khách bị khóa.</p>
+        <figure>
+          <img src="huong-dan/anh/26-hop-dong-mau-lvd.png" alt="Mẫu hợp đồng Liên Việt Door" />
+          <figcaption>Tab mẫu Liên Việt Door. Tên hợp đồng, ngày ký và trạng thái nằm phía trên, dùng chung cho cả hai mẫu.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/27-hop-dong-mau-khach.png" alt="Mẫu hợp đồng khách hàng" />
+          <figcaption>Tab mẫu khách hàng. Tải file khách đưa lên tại đây. Không dùng mẫu này thay cho mẫu công ty.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/28-hop-dong-in.png" alt="Bản in hợp đồng" />
+          <figcaption>Bản xem hoặc in hợp đồng. Kiểm tra số hợp đồng, hai bên và giá trị trước khi đưa khách ký.</figcaption>
+        </figure>
+        <div class="note">Trạng thái công trình đi theo hợp đồng: có hợp đồng thì Đang soạn hợp đồng, đã ký thì Đang thi công, đã thanh lý thì Đã quyết toán. Nếu bảng quyết toán đã chốt, lưu lại hợp đồng không kéo công trình về Đang thi công. Công trình đang Không triển khai thì hệ thống không tự đổi trạng thái.</div>
+
+        <h3>7.4. Hợp đồng gia công</h3>
+        <p>Chuyển sang tab Hợp đồng gia công. Đây là hợp đồng với xưởng, gắn vào công trình. Bấm thêm, chọn công trình, xưởng, giá trị và các đợt chi, rồi lưu. Xưởng phải là đối tác có vai trò Xưởng gia công.</p>
+        <figure>
+          <img src="huong-dan/anh/30-hop-dong-gia-cong.png" alt="Danh sách hợp đồng gia công" />
+          <figcaption>Tab hợp đồng gia công.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/31-gia-cong-them.png" alt="Form thêm hợp đồng gia công" />
+          <figcaption>Form thêm hợp đồng gia công. Chọn đúng công trình và xưởng trước khi nhập giá trị.</figcaption>
+        </figure>
+
+        <h3>7.5. Hợp đồng vận chuyển</h3>
+        <p>Tab Hợp đồng vận chuyển dùng cho đối tác vận tải. Thêm hợp đồng, chọn công trình, nhà xe, giá trị chuyến và đợt chi. Nhà xe phải có vai trò Vận tải.</p>
+        <figure>
+          <img src="huong-dan/anh/32-hop-dong-van-chuyen.png" alt="Danh sách hợp đồng vận chuyển" />
+          <figcaption>Tab hợp đồng vận chuyển.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/33-van-chuyen-them.png" alt="Form thêm hợp đồng vận chuyển" />
+          <figcaption>Form thêm hợp đồng vận chuyển.</figcaption>
+        </figure>
+      </section>
+
+      <section id="cong-trinh">
+        <h2>8. Công trình</h2>
+        <h3>8.1. Danh sách</h3>
+        <p>Vào Công trình, chọn Danh sách công trình. Mỗi dòng có tên, mã, người phụ trách, ngày, khách hàng, trạng thái và tiến độ. Tìm theo mã, tên, địa chỉ hoặc dự án, lọc theo trạng thái, rồi bấm tên để mở hồ sơ. Nút Sửa và Xóa nằm trên danh sách.</p>
+        <figure>
+          <img src="huong-dan/anh/34-cong-trinh-danh-sach.png" alt="Danh sách công trình" />
+          <figcaption>Danh sách công trình. Cột Tiến độ công trình khác cột Trạng thái.</figcaption>
+        </figure>
+
+        <h3>8.2. Thêm công trình</h3>
+        <ol class="steps">
+          <li>Bấm <strong>Thêm công trình</strong>.</li>
+          <li>Chọn khách hàng. Nếu chưa có khách, tạo khách trước.</li>
+          <li>Nhập tên công trình, dự án, gói thầu, địa chỉ, ngày bắt đầu, ngày kết thúc và người phụ trách.</li>
+          <li>Chọn thuế GTGT. Ô thuế đứng trước các thông tin còn lại trên cùng nhóm.</li>
+          <li>Bấm <strong>Lưu</strong>, hoặc <strong>Lưu và lập báo giá</strong> nếu muốn sang báo giá ngay.</li>
+        </ol>
+        <figure>
+          <img src="huong-dan/anh/35-cong-trinh-them.png" alt="Form thêm công trình" />
+          <figcaption>Form thêm công trình. Công trình mới nhận trạng thái Đang khảo sát.</figcaption>
+        </figure>
+
+        <h3>8.3. Trạng thái và tiến độ là hai việc khác nhau</h3>
+        <table>
+          <thead><tr><th>Trạng thái</th><th>Khi nào có</th></tr></thead>
+          <tbody>
+            <tr><td>Đang khảo sát</td><td>Vừa tạo công trình, chưa có báo giá.</td></tr>
+            <tr><td>Đang báo giá</td><td>Đã có báo giá.</td></tr>
+            <tr><td>Đang soạn hợp đồng</td><td>Đã có hợp đồng nhưng chưa ký.</td></tr>
+            <tr><td>Đang thi công</td><td>Hợp đồng đã ký, quyết toán chưa chốt.</td></tr>
+            <tr><td>Đã quyết toán</td><td>Đã bấm Lưu và chốt quyết toán, hoặc hợp đồng đã thanh lý.</td></tr>
+            <tr><td>Không triển khai</td><td>Người dùng tự đặt khi dừng hẳn. Hệ thống không tự đổi trạng thái này.</td></tr>
+          </tbody>
+        </table>
+        <p>Tiến độ là phần trăm hoàn thành, cộng từ các giai đoạn: khởi tạo 5, lập báo giá 5, khách chốt 5, ký hợp đồng 5, giao vật tư 10, gia công 30, lắp đặt 30, thanh quyết toán 10. Giao vật tư lấy từ phiếu giao và đơn hàng. Lắp đặt lấy từ báo cáo hiện trường. Vì vậy một công trình có thể đang thi công nhưng tiến độ mới ở mức thấp.</p>
+        <figure>
+          <img src="huong-dan/anh/37-cong-trinh-tien-do.png" alt="Chi tiết tiến độ công trình" />
+          <figcaption>Bấm thanh tiến độ trên hồ sơ để xem từng giai đoạn và nguồn số liệu.</figcaption>
+        </figure>
+      </section>
+
+      <section id="tab-cong-trinh">
+        <h2>9. Các tab trong hồ sơ công trình</h2>
+        <p>Mở một công trình. Phía trên là tên, mã, khách, trạng thái và tiến độ. Các tab nằm thành một hàng. Hồ sơ chi tiết không hiện nút Sửa; muốn sửa thông tin chung thì dùng nút Sửa trên danh sách.</p>
+
+        <h3>9.1. Tổng quan</h3>
+        <p>Tab Tổng quan cho xem giá trị, chi phí, lợi nhuận trước thuế và sau thuế. Nếu chưa chốt quyết toán, số lấy theo hợp đồng hoặc hạng mục. Nếu đã chốt, mặc định xem theo quyết toán đã chốt, vẫn có thể chuyển sang xem theo hợp đồng. Tab Quyết toán chỉ chọn được sau khi đã chốt.</p>
+        <figure>
+          <img src="huong-dan/anh/36-cong-trinh-tong-quan.png" alt="Tổng quan công trình" />
+          <figcaption>Tổng quan công trình. Hai thẻ Hợp đồng và Quyết toán dùng để đổi cơ sở tính.</figcaption>
+        </figure>
+        <div class="note">Trước khi chốt, dự kiến thu lấy theo giá trị hợp đồng hoặc hạng mục, kể cả hợp đồng còn nháp hoặc chưa ký. Sau khi chốt, dự kiến thu lấy theo tổng bảng quyết toán. Chênh lệch giữa hai cơ sở xem được khi chuyển qua lại hai thẻ này.</div>
+
+        <h3>9.2. Hạng mục</h3>
+        <p>Tab Hạng mục là danh sách việc của công trình. Khi lập hợp đồng mà tab này còn trống, hệ thống đổ các dòng từ báo giá đã chọn. Sau đó vẫn sửa được trên tab này nếu công trình cần điều chỉnh khối lượng thực tế. Báo giá không tự lấy ngược từ tab này.</p>
+        <figure>
+          <img src="huong-dan/anh/38-cong-trinh-hang-muc.png" alt="Tab hạng mục công trình" />
+          <figcaption>Tab Hạng mục. Đây là nguồn để đồng bộ sang bảng quyết toán khi cần.</figcaption>
+        </figure>
+
+        <h3>9.3. Mua vật tư</h3>
+        <p>Tab Mua vật tư giữ các đơn đặt hàng của công trình. Bấm <strong>Thêm đơn đặt hàng</strong>, chọn loại Nhôm, Kính, hoặc Bộ và cái. Nhập nhà cung cấp và các dòng hàng, rồi bấm <strong>Lưu đơn</strong>. Nếu bấm đóng khi chưa lưu, chọn thoát mà không lưu thì đơn nháp không được giữ.</p>
+        <figure>
+          <img src="huong-dan/anh/39-cong-trinh-mua-vat-tu.png" alt="Tab mua vật tư" />
+          <figcaption>Tab Mua vật tư. Mỗi đơn có các nút Đợt chi, Lịch sử giao hàng, Giao hàng và Xóa.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/40-chon-loai-don.png" alt="Chọn loại đơn đặt hàng" />
+          <figcaption>Chọn loại đơn trước khi nhập dòng hàng. Đơn nhôm, đơn kính và đơn bộ tính khác nhau.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/41-don-dat-hang.png" alt="Chi tiết đơn đặt hàng" />
+          <figcaption>Đơn đặt hàng đã mở. Kiểm tra dòng hàng và tổng tiền trước khi lưu.</figcaption>
+        </figure>
+        <p>Nút <strong>Nạp đơn đặt hàng từ file</strong> dùng khi cần đọc đơn từ file. Nếu hệ thống không đọc được file, nhập đơn bằng tay. Nút Tải về chỉ dùng được với đơn hệ thống tạo được file; đơn nhập tay có thể bị khóa nút này.</p>
+        <p>Bấm <strong>Giao hàng</strong> khi hàng của đơn bắt đầu đi. Đơn chưa có dòng hàng thì nút này bị khóa. Bấm <strong>Lịch sử giao hàng</strong> để xem các lần đã giao.</p>
+        <p>Bấm <strong>Đợt chi</strong> để chia tiền trả nhà cung cấp. Mỗi đợt có nội dung, phần trăm, số tiền, loại tạm ứng hoặc thanh toán hoặc quyết toán, trạng thái chưa chi hoặc đã chi, ngày chi, người chi và chứng từ. Tổng phần trăm không vượt quá giá trị đơn. Chỉ đợt đã chi mới vào sổ thu chi và làm giảm công nợ phải trả.</p>
+        <figure>
+          <img src="huong-dan/anh/42-dot-chi.png" alt="Đợt chi đơn hàng" />
+          <figcaption>Đợt chi của một đơn. Sửa trạng thái thành Đã chi khi tiền đã trả, rồi lưu.</figcaption>
+        </figure>
+
+        <h3>9.4. Vật tư công trình</h3>
+        <p>Tab này không dùng để nhập tay tồn kho. Nó tổng hợp vật tư đang ở nhà cung cấp, đang gia công, đang ở công trình, đang ở kho và hàng hỏng, theo các đơn và phiếu đã ghi. Bấm một ô số để lọc nhóm tương ứng.</p>
+        <figure>
+          <img src="huong-dan/anh/43-vat-tu-cong-trinh.png" alt="Tab vật tư công trình" />
+          <figcaption>Tab Vật tư công trình. Số liệu chạy theo đơn đã lưu và phiếu giao, nhận.</figcaption>
+        </figure>
+
+        <h3>9.5. Gia công và vận chuyển trong công trình</h3>
+        <p>Tab Gia công liệt kê hợp đồng gia công của công trình. Tab Vận chuyển liệt kê các đợt giao. Có thể thêm hợp đồng ngay từ đây; nội dung giống mục Hợp đồng gia công và Hợp đồng vận chuyển.</p>
+        <figure>
+          <img src="huong-dan/anh/44-gia-cong-tab.png" alt="Tab gia công của công trình" />
+          <figcaption>Tab Gia công trong hồ sơ công trình.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/45-van-chuyen-tab.png" alt="Tab vận chuyển của công trình" />
+          <figcaption>Tab Vận chuyển. Các đợt giao gắn với công trình hiện tại đây.</figcaption>
+        </figure>
+
+        <h3>9.6. Hóa đơn</h3>
+        <p>Hóa đơn đầu vào là hóa đơn nhà cung cấp. Hóa đơn đầu ra là hóa đơn xuất cho khách. Có thể lọc Tất cả, Đầu vào, Đầu ra. Khối cảnh báo nhắc chứng từ đã có mà chưa gắn hóa đơn. Bấm <strong>Thêm hóa đơn</strong> trên cảnh báo để lập luôn hóa đơn cho chứng từ đó.</p>
+        <ol class="steps">
+          <li>Bấm <strong>Thêm đầu vào</strong> hoặc <strong>Thêm đầu ra</strong>.</li>
+          <li>Nhập ngày, số hóa đơn, ký hiệu.</li>
+          <li>Chọn chứng từ nguồn. Đầu ra bắt buộc chọn hợp đồng khách; hệ thống đổ sẵn tiền nếu hợp đồng đã có số.</li>
+          <li>Kiểm tra tiền trước thuế, VAT và tiền sau thuế.</li>
+          <li>Chọn đối chiếu: chưa đối chiếu, khớp hoặc lệch.</li>
+          <li>Bấm <strong>Lưu hóa đơn</strong>.</li>
+        </ol>
+        <figure>
+          <img src="huong-dan/anh/46-hoa-don-tab.png" alt="Tab hóa đơn" />
+          <figcaption>Tab Hóa đơn. Cảnh báo vàng là việc còn thiếu hóa đơn.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/104-hoa-don-dau-ra.png" alt="Form thêm hóa đơn đầu ra" />
+          <figcaption>Form thêm hóa đơn đầu ra. Phải chọn hợp đồng khách trước khi lưu.</figcaption>
+        </figure>
+        <div class="note">Sổ thu chi và công nợ không lấy số từ hóa đơn. Hóa đơn dùng để lưu chứng từ và nhắc phần còn thiếu. Tiền đã thu hoặc đã chi ghi ở đợt thanh toán và đợt chi.</div>
+
+        <h3>9.7. Chi phí</h3>
+        <p>Chi phí chung là khoản tính theo phần trăm, ví dụ chi phí quản lý. Bấm <strong>Thêm chi phí chung</strong>, nhập tên và phần trăm, rồi bấm Lưu trên dòng. Số tiền được tính từ giá trị công trình.</p>
+        <p>Chi phí khác là khoản chi thực tế: ăn ở, đi lại, siêu thị, thuốc, nước, bốc xếp, công trình xa hoặc khác. Nhập ngày, nhóm, nội dung, người chi, số tiền, rồi bấm Lưu. Khoản đã lưu sẽ vào sổ chi.</p>
+        <figure>
+          <img src="huong-dan/anh/47-chi-phi-tab.png" alt="Tab chi phí" />
+          <figcaption>Tab Chi phí, gồm chi phí chung và chi phí khác.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/102-chi-phi-chung.png" alt="Dòng chi phí chung" />
+          <figcaption>Thêm chi phí chung. Nhập tên và phần trăm, rồi bấm Lưu trên dòng đó.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/103-chi-phi-khac.png" alt="Dòng chi phí khác" />
+          <figcaption>Thêm chi phí khác. Chọn nhóm chi, người chi và số tiền trước khi lưu.</figcaption>
+        </figure>
+
+        <h3>9.8. Đợt thanh toán</h3>
+        <p>Tab này hiện các đợt thu của hợp đồng khách, lấy từ điều kiện thanh toán. Mỗi đợt có phần trăm, số tiền, loại, nút tải biểu mẫu Excel hoặc PDF, trạng thái và chỗ tải chứng từ. Khi khách đã trả, mở đợt, chuyển sang đã thu, ghi ngày và người nhận. Chỉ đợt đã thu mới vào sổ thu và làm giảm công nợ phải thu.</p>
+        <figure>
+          <img src="huong-dan/anh/48-dot-thanh-toan-tab.png" alt="Tab đợt thanh toán" />
+          <figcaption>Tab Đợt thanh toán. Mỗi hợp đồng của công trình có một khối đợt riêng.</figcaption>
+        </figure>
+
+        <h3>9.9. Bảng quyết toán</h3>
+        <ol class="steps">
+          <li>Mở tab Bảng quyết toán. Nếu bảng còn trống, hệ thống đổ sẵn từ hạng mục.</li>
+          <li>Sửa số lượng, kích thước hoặc đơn giá theo khối lượng chốt với khách. Thành tiền tự tính lại.</li>
+          <li>Bấm <strong>Thêm nhóm</strong> hoặc <strong>Thêm dòng</strong> nếu cần bổ sung.</li>
+          <li>Bấm <strong>Đồng bộ từ hạng mục</strong> khi muốn lấy lại số từ tab Hạng mục. Chỉ làm khi thực sự muốn thay bảng đang sửa.</li>
+          <li>Bấm <strong>Lưu nháp</strong> để giữ bảng mà chưa đổi số trên tổng quan.</li>
+          <li>Khi đã thống nhất, bấm <strong>Lưu và chốt quyết toán</strong> và xác nhận. Từ lúc này dự kiến thu, lợi nhuận và chi phí chung lấy theo tổng quyết toán, công trình chuyển sang Đã quyết toán.</li>
+          <li>Ba nút tải bên trái dùng để lấy đề nghị quyết toán, chi tiết giá trị quyết toán, và biên bản quyết toán và thanh lý hợp đồng.</li>
+        </ol>
+        <figure>
+          <img src="huong-dan/anh/49-bang-quyet-toan.png" alt="Bảng quyết toán" />
+          <figcaption>Bảng quyết toán. Nút lưu nằm ở cuối trang: Lưu nháp và Lưu và chốt quyết toán.</figcaption>
+        </figure>
+        <div class="warn">Lưu nháp chưa phải đã quyết toán. Chỉ nút Lưu và chốt quyết toán mới đổi số dự kiến thu và trạng thái công trình.</div>
+
+        <h3>9.10. Tài liệu</h3>
+        <p>Tab Tài liệu lưu file của công trình: PDF, ảnh, Word, Excel, bản vẽ. Bấm <strong>Tải lên</strong>, chọn file. Mỗi file tối đa 10 MB, mỗi lần tối đa 10 file. Có thể tải về hoặc xóa file đã lưu.</p>
+        <figure>
+          <img src="huong-dan/anh/50-tai-lieu-tab.png" alt="Tab tài liệu công trình" />
+          <figcaption>Tab Tài liệu. File ở đây gắn với đúng công trình đang mở.</figcaption>
+        </figure>
+      </section>
+
+      <section id="cung-ung">
+        <h2>10. Cung ứng và kho</h2>
+        <h3>10.1. Đối tác</h3>
+        <p>Một công ty chỉ có một hồ sơ đối tác, nhưng có thể gắn nhiều vai trò: nhà cung cấp, xưởng gia công, vận tải, khoán nhân công. Lọc theo vai trò, tìm theo tên, mã, điện thoại hoặc mã số thuế.</p>
+        <figure>
+          <img src="huong-dan/anh/51-doi-tac.png" alt="Danh sách đối tác" />
+          <figcaption>Danh sách đối tác. Các nút phía trên lọc theo vai trò.</figcaption>
+        </figure>
+        <ol class="steps">
+          <li>Bấm <strong>Thêm đối tác</strong>.</li>
+          <li>Tích ít nhất một vai trò.</li>
+          <li>Nhập tên pháp nhân. Mã để trống thì hệ thống tự sinh.</li>
+          <li>Nhập mã số thuế, điện thoại, email, ngân hàng, người đại diện và địa chỉ nếu có.</li>
+          <li>Bấm <strong>Lưu</strong>.</li>
+        </ol>
+        <figure>
+          <img src="huong-dan/anh/53-doi-tac-them.png" alt="Form thêm đối tác" />
+          <figcaption>Form thêm đối tác. Vai trò quyết định đối tác hiện ra ở đơn mua, gia công hay vận chuyển.</figcaption>
+        </figure>
+        <p>Mở hồ sơ để sửa, xóa hoặc lưu trữ. Người liên hệ thêm ngay trong hồ sơ. Đối tác đã lưu trữ không còn hiện ở danh sách đang dùng, nhưng không bị mất.</p>
+        <figure>
+          <img src="huong-dan/anh/52-doi-tac-ho-so.png" alt="Hồ sơ đối tác" />
+          <figcaption>Hồ sơ đối tác. Thêm người liên hệ ở cuối hồ sơ.</figcaption>
+        </figure>
+
+        <h3>10.2. Danh mục vật tư</h3>
+        <p>Danh mục là nơi khai mã hàng dùng khi mua và khi nhập kho. Giá trên danh sách là giá tham chiếu. Lọc theo nhóm, cách tính tiền hoặc nhà cung cấp. Danh sách dài thì dùng nút trang ở cuối.</p>
+        <figure>
+          <img src="huong-dan/anh/54-vat-tu.png" alt="Danh mục vật tư" />
+          <figcaption>Danh mục vật tư. Bấm mã để xem hồ sơ.</figcaption>
+        </figure>
+        <ol class="steps">
+          <li>Bấm <strong>Thêm vật tư</strong>.</li>
+          <li>Nhập mã và tên. Chọn nhóm, tính chất và đơn vị tính.</li>
+          <li>Chọn tính tiền theo số lượng hoặc theo kg. Nhôm thường tính theo kg.</li>
+          <li>Nhập thuế suất, đơn giá tham chiếu, màu, quy cách nếu có.</li>
+          <li>Bấm <strong>Lưu</strong>.</li>
+        </ol>
+        <figure>
+          <img src="huong-dan/anh/55-vat-tu-them.png" alt="Form thêm vật tư" />
+          <figcaption>Form thêm vật tư. Mã vật tư và tên là bắt buộc.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/56-vat-tu-ho-so.png" alt="Hồ sơ vật tư" />
+          <figcaption>Hồ sơ một mã vật tư. Từ đây bấm Sửa khi cần đổi đơn vị hoặc cách tính tiền.</figcaption>
+        </figure>
+
+        <h3>10.3. Kho vật tư</h3>
+        <p>Tồn kho được tính từ phiếu đã ghi sổ. Hàng đã tới công trình chưa có nghĩa là đã lắp. Tab Tồn kho cho lọc theo chỗ đang giữ: kho công ty, công trình, nhà cung cấp hoặc xưởng. Tích xem cả đã lắp và hỏng khi cần nhìn cả hàng không còn dùng được.</p>
+        <figure>
+          <img src="huong-dan/anh/57-kho.png" alt="Tồn kho" />
+          <figcaption>Màn Kho vật tư, tab Tồn kho.</figcaption>
+        </figure>
+        <p>Bấm <strong>Thêm phiếu</strong>. Chọn một loại, nhập thông tin, tìm vật tư để thêm dòng, đính ảnh nếu có. <strong>Lưu nháp</strong> chỉ giữ phiếu. <strong>Ghi sổ</strong> mới làm đổi tồn.</p>
+        <figure>
+          <img src="huong-dan/anh/58-kho-them-phieu.png" alt="Phiếu nhập kho" />
+          <figcaption>Phiếu Nhập kho: hàng từ nhà cung cấp về kho công ty.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/59-kho-phieu-chuyen.png" alt="Phiếu chuyển" />
+          <figcaption>Phiếu Chuyển: đổi chỗ giữ, hàng vẫn còn. Phải chọn chỗ đi và chỗ đến.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/60-kho-phieu-giao-thang.png" alt="Phiếu giao thẳng" />
+          <figcaption>Phiếu Giao thẳng: hàng tới công trình, không qua kho.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/61-kho-phieu-xuat-lap.png" alt="Phiếu xuất lắp" />
+          <figcaption>Phiếu Xuất lắp: hàng đang ở công trình chuyển sang đã lắp.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/62-kho-phieu-tra-hong.png" alt="Phiếu trả hoặc hỏng" />
+          <figcaption>Phiếu Trả / hỏng là phiếu riêng. Không sửa phiếu gốc.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/63-kho-phieu-kinh.png" alt="Phiếu kính" />
+          <figcaption>Phiếu Kính theo từng nhà, làm từng phần. Chọn từ trạng thái và sang trạng thái.</figcaption>
+        </figure>
+        <p>Tab Phiếu xuất nhập liệt kê các phiếu đã lập. Bấm mã phiếu để xem chi tiết, số lượng chứng từ và số thực nhận.</p>
+        <figure>
+          <img src="huong-dan/anh/64-kho-phieu-danh-sach.png" alt="Danh sách phiếu kho" />
+          <figcaption>Danh sách phiếu. Lọc theo loại phiếu khi cần tìm một nhóm.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/65-kho-phieu-chi-tiet.png" alt="Chi tiết phiếu" />
+          <figcaption>Chi tiết một phiếu giao. Trạng thái Chờ nhận nghĩa là công trình chưa xác nhận.</figcaption>
+        </figure>
+
+        <h3>10.4. Giao từ kho đến công trình</h3>
+        <p>Bấm <strong>Giao đến công trình</strong>. Chọn công trình, tìm vật tư đang có trong kho, nhập số lượng, rồi xác nhận giao. Hàng rời kho ngay và đang trên đường. Chỉ khi công trình xác nhận nhận thì hàng mới được tính là đang ở công trình.</p>
+        <figure>
+          <img src="huong-dan/anh/66-giao-den-cong-trinh.png" alt="Giao hàng từ kho đến công trình" />
+          <figcaption>Khung giao từ kho đến công trình. Chưa chọn đủ công trình và vật tư thì nút giao bị khóa.</figcaption>
+        </figure>
+
+        <h3>10.5. Nhận tại kho</h3>
+        <p>Người kho vào Cung ứng, chọn Nhận tại kho. Khi văn phòng đã bấm giao hàng về kho, phiếu hiện ở đây. Mở phiếu, ghi số thực nhận, rồi xác nhận. Nếu chưa có hàng đang giao, màn hình báo chưa có phiếu.</p>
+        <figure>
+          <img src="huong-dan/anh/67-nhan-kho.png" alt="Nhận tại kho" />
+          <figcaption>Màn nhận tại kho. Khi chưa có chuyến giao, danh sách trống.</figcaption>
+        </figure>
+
+        <h3>10.6. Vận chuyển trên menu Cung ứng</h3>
+        <p>Mục Vận chuyển trên menu Cung ứng mở danh sách công trình, vì đợt giao và hợp đồng vận chuyển nằm trong từng công trình. Vào công trình, mở tab Vận chuyển để xem hoặc thêm.</p>
+      </section>
+
+      <section id="thi-cong">
+        <h2>11. Thi công và hiện trường</h2>
+        <h3>11.1. Nhận tại xưởng</h3>
+        <p>Người xưởng vào Thi công, chọn Nhận tại xưởng. Cách làm giống nhận tại kho: khi có hàng giao tới đúng xưởng, mở phiếu và ghi số thực nhận. Người nhận thông báo của từng xưởng được gán ở Cài đặt, mục Người nhận xưởng.</p>
+        <figure>
+          <img src="huong-dan/anh/68-nhan-xuong.png" alt="Nhận tại xưởng" />
+          <figcaption>Màn nhận tại xưởng.</figcaption>
+        </figure>
+
+        <h3>11.2. Việc hôm nay của đội thi công</h3>
+        <p>Vào Thi công, chọn Hiện trường. Màn hình chào người đang đăng nhập và đưa ba việc. Nếu có hàng sắp tới, phía trên hiện công trình và giờ dự kiến.</p>
+        <figure>
+          <img src="huong-dan/anh/69-hien-truong.png" alt="Màn hình hiện trường" />
+          <figcaption>Màn hình hiện trường. Mỗi phiếu chỉ thuộc một công trình.</figcaption>
+        </figure>
+
+        <h3>11.3. Xác nhận vật tư công trình</h3>
+        <ol class="steps">
+          <li>Bấm <strong>Xác nhận vật tư công trình</strong>.</li>
+          <li>Chọn đúng phiếu đang chờ.</li>
+          <li>Đối chiếu số trên phiếu, sửa số thực nhận nếu thiếu hoặc thừa.</li>
+          <li>Chụp ảnh hoặc chọn ít nhất một ảnh hàng. Chưa có ảnh thì nút xác nhận bị khóa.</li>
+          <li>Bấm <strong>Xác nhận đã nhận</strong>.</li>
+        </ol>
+        <figure>
+          <img src="huong-dan/anh/70-hien-truong-xac-nhan.png" alt="Danh sách phiếu chờ nhận" />
+          <figcaption>Danh sách phiếu chờ công trình xác nhận.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/71-hien-truong-form-nhan.png" alt="Form xác nhận nhận hàng" />
+          <figcaption>Form xác nhận. Nhận hàng chưa phải là đã lắp.</figcaption>
+        </figure>
+
+        <h3>11.4. Yêu cầu vật tư</h3>
+        <p>Khi công trình cần thêm hàng, vào Yêu cầu vật tư, bấm <strong>Tạo yêu cầu</strong>. Chọn công trình, chọn ngày cần hàng, tìm vật tư hoặc thêm dòng tự nhập, ghi chú, rồi bấm <strong>Gửi yêu cầu</strong>. Phiếu đã gửi thì văn phòng xử lý sau. Gửi yêu cầu chưa trừ kho.</p>
+        <figure>
+          <img src="huong-dan/anh/72-hien-truong-yeu-cau.png" alt="Danh sách yêu cầu vật tư" />
+          <figcaption>Danh sách yêu cầu vật tư của hiện trường.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/73-hien-truong-tao-yeu-cau.png" alt="Chọn công trình khi tạo yêu cầu" />
+          <figcaption>Tạo yêu cầu: chọn đúng một công trình.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/74-hien-truong-yeu-cau-vat-tu.png" alt="Nhập vật tư cần xin" />
+          <figcaption>Phần dưới của yêu cầu: ngày cần hàng, vật tư và ghi chú.</figcaption>
+        </figure>
+
+        <h3>11.5. Báo cáo tiến độ</h3>
+        <p>Báo cáo tiến độ ghi khối lượng đã làm theo từng hạng mục. Báo cáo không đổi đơn giá và không đổi hợp đồng. Bấm <strong>Báo cáo mới</strong>, chọn công trình, chọn ngày, nhập khối lượng đã làm tới hôm nay. Nút <strong>Xong hết</strong> điền đủ khối lượng kế hoạch của dòng đó. Dòng để trống sẽ không được ghi. Bấm <strong>Gửi báo cáo</strong> khi đã nhập xong.</p>
+        <figure>
+          <img src="huong-dan/anh/75-hien-truong-tien-do.png" alt="Danh sách báo cáo tiến độ" />
+          <figcaption>Danh sách báo cáo tiến độ.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/76-hien-truong-bao-cao-moi.png" alt="Chọn công trình để báo cáo" />
+          <figcaption>Báo cáo mới: chọn công trình trước, hệ thống mới hiện hạng mục.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/77-hien-truong-hang-muc-tien-do.png" alt="Nhập khối lượng từng hạng mục" />
+          <figcaption>Mỗi hạng mục có kế hoạch, ô đã làm tới hôm nay và nút Xong hết.</figcaption>
+        </figure>
+      </section>
+
+      <section id="tai-chinh">
+        <h2>12. Thu chi và công nợ</h2>
+        <h3>12.1. Thu chi</h3>
+        <p>Sổ Thu chi ghi các đợt đã thu từ khách và đã chi cho đối tác hoặc người chi. Số trên sổ không lấy từ hóa đơn. Dùng nút Tất cả, Thu, Chi và ô tìm để lọc. Bấm tên công trình để mở hồ sơ công trình, nơi ghi nhận đợt thu hoặc đợt chi.</p>
+        <figure>
+          <img src="huong-dan/anh/78-thu-chi.png" alt="Sổ thu chi" />
+          <figcaption>Sổ thu chi. Muốn có thêm một dòng thu, phải ghi nhận đợt thanh toán đã thu trên công trình.</figcaption>
+        </figure>
+
+        <h3>12.2. Công nợ</h3>
+        <p>Công nợ lấy giá trị hợp đồng hoặc đơn hàng, trừ phần đã thu hoặc đã chi. Phải thu là tiền khách còn nợ. Phải trả là tiền còn phải trả nhà cung cấp, xưởng hoặc nhà xe. Mặc định chỉ hiện dòng còn nợ. Bỏ chọn ô này nếu muốn xem cả dòng đã tất toán.</p>
+        <figure>
+          <img src="huong-dan/anh/79-cong-no.png" alt="Công nợ" />
+          <figcaption>Màn công nợ. Cột Còn lại là phần chưa thu hoặc chưa chi.</figcaption>
+        </figure>
+      </section>
+
+      <section id="nhan-su">
+        <h2>13. Nhân sự</h2>
+        <h3>13.1. Nhân viên</h3>
+        <p>Danh sách nhân viên dùng để giữ hồ sơ người trong công ty. Tìm theo tên, điện thoại, email; lọc phòng ban, chức vụ và trạng thái đang làm hoặc ngừng làm. Bấm tên để mở hồ sơ. Bấm Sửa để chỉnh. Thêm nhân viên chỉ cần họ tên; phòng ban và chức vụ chọn từ danh mục đang dùng.</p>
+        <figure>
+          <img src="huong-dan/anh/80-nhan-vien.png" alt="Danh sách nhân viên" />
+          <figcaption>Danh sách nhân viên. Liên kết Phòng ban và Chức vụ ở cuối trang mở danh mục.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/81-nhan-vien-them.png" alt="Form thêm nhân viên" />
+          <figcaption>Form thêm nhân viên. Nếu chưa có phòng ban, danh sách chọn sẽ trống.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/82-nhan-vien-ho-so.png" alt="Hồ sơ nhân viên" />
+          <figcaption>Hồ sơ nhân viên. Quyền đăng nhập không sửa ở đây; đổi vai trò ở mục Người dùng.</figcaption>
+        </figure>
+        <p>Nút <strong>Ngừng làm việc</strong> dùng khi người đó không còn làm. Hồ sơ vẫn còn để đối chiếu lịch sử.</p>
+
+        <h3>13.2. Phòng ban</h3>
+        <p>Gõ tên phòng ban vào dòng Mới, rồi rời ô. Hệ thống lưu ngay, không cần nút Lưu. Phía dưới, chọn phòng ban và chức vụ cho từng người; đổi lựa chọn là lưu. Ngừng dùng một phòng ban không gỡ người đang gắn.</p>
+        <figure>
+          <img src="huong-dan/anh/83-phong-ban.png" alt="Danh mục phòng ban" />
+          <figcaption>Phòng ban. Gõ vào dòng Mới rồi rời ô để thêm.</figcaption>
+        </figure>
+
+        <h3>13.3. Chức vụ</h3>
+        <p>Chức vụ là chức danh nội bộ của nhân viên, khác với chức danh trên hồ sơ khách hàng và đối tác. Cách nhập giống phòng ban: gõ vào dòng Mới, rời ô là lưu, rồi gắn cho từng người ở bảng phía dưới.</p>
+        <figure>
+          <img src="huong-dan/anh/84-chuc-vu.png" alt="Danh mục chức vụ" />
+          <figcaption>Chức vụ nội bộ.</figcaption>
+        </figure>
+
+        <h3>13.4. Chức danh</h3>
+        <p>Chức danh dùng cho người đại diện và người liên hệ của khách hàng, đối tác. Gõ vào dòng Mới, rời ô là lưu.</p>
+        <figure>
+          <img src="huong-dan/anh/85-chuc-danh.png" alt="Danh mục chức danh" />
+          <figcaption>Chức danh. Nếu danh sách này trống, form khách hàng và đối tác sẽ báo chưa có chức danh.</figcaption>
+        </figure>
+      </section>
+
+      <section id="he-thong">
+        <h2>14. Menu hệ thống</h2>
+        <p>Bấm bánh răng ở góc trên bên phải. Các mục dưới đây chỉ dành cho tài khoản được giao quyền quản trị. Trang Cài đặt gom thêm các lối vào, kể cả Người nhận xưởng.</p>
+        <figure>
+          <img src="huong-dan/anh/86-cai-dat.png" alt="Trang cài đặt" />
+          <figcaption>Trang Cài đặt. Bấm tên từng dòng để mở đúng chức năng.</figcaption>
+        </figure>
+      </section>
+
+      <section id="cai-dat">
+        <h2>15. Từng trang trong hệ thống</h2>
+        <h3>15.1. Hồ sơ công ty</h3>
+        <p>Đây là thông tin in trên báo giá, hợp đồng và hóa đơn. Tải logo, sửa điện thoại, email, website, địa chỉ và lĩnh vực. Khối hóa đơn và hợp đồng gồm tên pháp lý, mã số thuế, thuế GTGT mặc định, thuế thu nhập doanh nghiệp, địa chỉ đăng ký, người đại diện và chức vụ. Thêm tài khoản nhận tiền bằng số thật của công ty. Hồ sơ năng lực nhận PDF hoặc ảnh, tối đa 12 file. Bản đồ lấy từ đường nhúng Google Maps. Sửa xong phải bấm <strong>Lưu hồ sơ</strong>.</p>
+        <figure>
+          <img src="huong-dan/anh/87-ho-so-cong-ty.png" alt="Hồ sơ công ty phần trên" />
+          <figcaption>Hồ sơ công ty: logo, liên lạc, bản đồ và thông tin hóa đơn.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/88-ho-so-cong-ty-duoi.png" alt="Hồ sơ công ty phần dưới" />
+          <figcaption>Phần dưới hồ sơ công ty: người đại diện, tài khoản nhận tiền và hồ sơ năng lực.</figcaption>
+        </figure>
+
+        <h3>15.2. Người nhận xưởng</h3>
+        <p>Chỉ hiện đối tác đang dùng và có vai trò xưởng gia công. Chọn một nhân viên cho từng xưởng, rồi bấm Lưu. Khi giao hàng đúng xưởng, người đó nhận thông báo để vào Nhận tại xưởng.</p>
+        <figure>
+          <img src="huong-dan/anh/89-nguoi-nhan-xuong.png" alt="Người nhận xưởng" />
+          <figcaption>Gán người nhận cho từng xưởng.</figcaption>
+        </figure>
+
+        <h3>15.3. Sao lưu</h3>
+        <p>Mỗi bản sao lưu gồm dữ liệu và file đính kèm, lưu trên máy chủ. Bấm <strong>Sao lưu ngay</strong> để tạo bản mới. Với từng bản có thể Tải về, Khôi phục hoặc Xóa. Khôi phục sẽ đưa hệ thống về đúng thời điểm của bản đó, nên chỉ làm khi đã thống nhất và đã sao lưu bản hiện tại.</p>
+        <figure>
+          <img src="huong-dan/anh/90-sao-luu.png" alt="Danh sách bản sao lưu" />
+          <figcaption>Màn sao lưu. Nút Khôi phục và Xóa cần làm cẩn thận.</figcaption>
+        </figure>
+
+        <h3>15.4. Hạng mục báo giá</h3>
+        <p>Trang này giữ cây nhóm và các hạng mục mẫu: đơn vị, đơn giá tham chiếu, thứ tự, trạng thái. Bên trái thêm nhóm gốc hoặc nhóm con, kéo để đổi thứ tự. Chọn một nhóm rồi thêm hạng mục bên phải. Danh mục này giúp soạn báo giá nhanh hơn; dòng trên từng báo giá vẫn sửa được.</p>
+        <figure>
+          <img src="huong-dan/anh/91-hang-muc-bao-gia.png" alt="Hạng mục báo giá" />
+          <figcaption>Hạng mục báo giá. Nếu chưa có nhóm, tạo nhóm gốc trước.</figcaption>
+        </figure>
+
+        <h3>15.5. Cấu hình báo giá</h3>
+        <p>Các giá trị ở đây được nạp sẵn khi tạo báo giá mới. Báo giá cũ không bị đổi theo. Có thể sửa lời chào, ghi chú mặc định, thuế VAT, số ngày hiệu lực, số tháng bảo hành và các đợt thanh toán. Tổng tỷ lệ đợt phải bằng 100%. Bấm <strong>Lưu cấu hình</strong>. Bấm Hoàn tác nếu chưa muốn giữ phần vừa sửa.</p>
+        <figure>
+          <img src="huong-dan/anh/92-cau-hinh-bao-gia.png" alt="Cấu hình báo giá" />
+          <figcaption>Cấu hình báo giá: lời chào, ghi chú, thuế, hiệu lực và bảo hành.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/93-cau-hinh-bao-gia-dot.png" alt="Đợt thanh toán mặc định" />
+          <figcaption>Đợt thanh toán mặc định. Sửa xong bấm Lưu cấu hình.</figcaption>
+        </figure>
+
+        <h3>15.6. Cài đặt biểu mẫu</h3>
+        <p>Trang này gom các mẫu xuất file. Mẫu báo giá và mẫu hợp đồng mở trang riêng. Các mẫu đề nghị tạm ứng, biên bản bàn giao, biên bản quyết toán và thanh lý, đề nghị quyết toán, chi tiết giá trị quyết toán thì tải về hoặc nạp file ngay trên danh sách.</p>
+        <figure>
+          <img src="huong-dan/anh/94-cai-dat-bieu-mau.png" alt="Danh sách biểu mẫu" />
+          <figcaption>Cài đặt biểu mẫu. Cột trạng thái cho biết đang dùng mẫu hệ thống hay file đã nạp.</figcaption>
+        </figure>
+        <p>Mẫu báo giá giữ file Excel làm gốc. Có thể tải Excel gốc, tải lên file mới, xem cách làm mẫu, xem danh sách biến và xem trước cách đổ dữ liệu. Tải lên mẫu mới thì mẫu đó được dùng ngay. Bảng hạng mục trên mẫu là vùng lặp, bắt đầu từ dòng đã quy định.</p>
+        <figure>
+          <img src="huong-dan/anh/95-mau-bao-gia.png" alt="Mẫu báo giá Excel" />
+          <figcaption>Trang mẫu báo giá.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/96-mau-bao-gia-bien.png" alt="Danh sách biến mẫu báo giá" />
+          <figcaption>Danh sách biến. Biến đơn đổ vào một ô cố định. Biến bảng đổ lần lượt từng dòng hạng mục.</figcaption>
+        </figure>
+        <p>Mẫu hợp đồng nhận file Excel có các biến dạng tên biến trong ngoặc. Sau khi nạp, bấm Quét biến, chỉnh kiểu nhập Số, Chuỗi hoặc Đoạn văn, rồi bấm Lưu biến. Đổi file dùng khi thay mẫu đang có. Chỉ xóa mẫu khi chắc không còn dùng.</p>
+        <figure>
+          <img src="huong-dan/anh/97-mau-hop-dong.png" alt="Mẫu hợp đồng Excel" />
+          <figcaption>Trang mẫu hợp đồng. Bảng biến nằm ngay dưới mẫu đang dùng.</figcaption>
+        </figure>
+
+        <h3>15.7. Vai trò và quyền</h3>
+        <p>Mỗi vai trò là một nhóm quyền. Bấm tên vai trò để xem các quyền đang có. Bấm Sửa để tích thêm hoặc bỏ quyền, rồi lưu. Bấm Thêm vai trò khi cần một nhóm quyền mới. Ngừng dùng một vai trò khi không còn giao cho ai.</p>
+        <figure>
+          <img src="huong-dan/anh/98-vai-tro.png" alt="Danh sách vai trò" />
+          <figcaption>Danh sách vai trò. Cột Quyền là số quyền, cột Người dùng là người đang được gán.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/99-vai-tro-quyen.png" alt="Chi tiết quyền của vai trò" />
+          <figcaption>Chi tiết một vai trò. Quyền được nhóm theo khách hàng, công trình, báo giá, hợp đồng, kho, tài chính và hệ thống.</figcaption>
+        </figure>
+
+        <h3>15.8. Người dùng</h3>
+        <p>Người dùng là tài khoản đăng nhập. Quyền đang dùng là tổng các vai trò còn hiệu lực của người đó. Một người có thể mang nhiều vai trò.</p>
+        <ol class="steps">
+          <li>Bấm <strong>Thêm người dùng</strong>.</li>
+          <li>Nhập họ tên, tên đăng nhập không dấu, mật khẩu ít nhất 8 ký tự và nhập lại mật khẩu.</li>
+          <li>Chọn tạo hồ sơ nhân viên mới, hoặc gắn vào nhân viên đã có.</li>
+          <li>Tích vai trò.</li>
+          <li>Bấm <strong>Lưu</strong>. Báo tên đăng nhập và mật khẩu cho đúng người, không gửi chung cho cả nhóm.</li>
+        </ol>
+        <figure>
+          <img src="huong-dan/anh/100-nguoi-dung.png" alt="Danh sách người dùng" />
+          <figcaption>Danh sách người dùng. Bấm Sửa để đổi vai trò hoặc đặt lại mật khẩu.</figcaption>
+        </figure>
+        <figure>
+          <img src="huong-dan/anh/101-nguoi-dung-them.png" alt="Form thêm người dùng" />
+          <figcaption>Form thêm người dùng. Mật khẩu và vai trò phải chọn trước khi lưu.</figcaption>
+        </figure>
+      </section>
+
+      <section id="nho">
+        <h2>16. Những điểm cần nhớ</h2>
+        <ul class="plain">
+          <li>Tạo khách trước, rồi mới tạo công trình.</li>
+          <li>Nhập hạng mục trên báo giá. Hạng mục công trình lấy từ báo giá khi lập hợp đồng nếu công trình chưa có hạng mục.</li>
+          <li>Một công trình chỉ có một hợp đồng khách.</li>
+          <li>Ba loại hợp đồng nằm ở ba tab riêng: thi công, gia công, vận chuyển.</li>
+          <li>Báo giá đã duyệt thì khóa. Muốn sửa thì tạo phiên bản mới.</li>
+          <li>Hợp đồng đã ký hoặc đã thanh lý thì khóa nội dung.</li>
+          <li>Thu chi và công nợ chỉ đổi khi đợt thu hoặc đợt chi được ghi là đã thu hoặc đã chi.</li>
+          <li>Hóa đơn không thay cho việc ghi nhận thu tiền hoặc chi tiền.</li>
+          <li>Phiếu kho chỉ đổi tồn khi đã ghi sổ. Lưu nháp chưa đổi tồn.</li>
+          <li>Hàng tới công trình chưa phải đã lắp. Đã lắp phải có phiếu xuất lắp.</li>
+          <li>Lưu nháp quyết toán chưa đổi dự kiến thu. Chỉ chốt quyết toán mới đổi số và chuyển công trình sang Đã quyết toán.</li>
+          <li>Không khôi phục bản sao lưu nếu chưa sao lưu dữ liệu hiện tại.</li>
+          <li>Menu bạn thấy phụ thuộc vai trò. Thiếu menu thì nhờ quản trị kiểm tra quyền, không phải phần mềm mất chức năng.</li>
+        </ul>
+        <div class="card">
+          <p>Nếu một nút bị mờ, thường là vì thiếu điều kiện: chưa chọn công trình, đơn chưa có dòng hàng, báo giá chưa duyệt, hoặc hợp đồng đã khóa. Đọc dòng nhắc ngay trên màn hình trước khi bấm lại.</p>
+        </div>
+      </section>
+    </main>
+  </div>
 </body>
 </html>
