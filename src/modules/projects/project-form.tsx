@@ -137,8 +137,13 @@ export function ProjectForm({
                   ))}
                 </select>
               </Field>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Thuế GTGT (VAT)">
+                <ThueGtgt defaultValue={initial.vatPercent} />
+              </Field>
               {mode === "edit" ? (
-                <Field label="Giai đoạn">
+                <Field label="Trạng thái">
                   <select name="stage" defaultValue={initial.stage} className={inputClass}>
                     {Object.entries(projectStageLabel).map(([value, label]) => (
                       <option key={value} value={value}>
@@ -148,11 +153,6 @@ export function ProjectForm({
                   </select>
                 </Field>
               ) : null}
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Thuế GTGT (VAT)">
-                <ThueGtgt defaultValue={initial.vatPercent} />
-              </Field>
             </div>
             <Field label="Ghi chú">
               <textarea name="note" defaultValue={initial.note} className={`${inputClass} h-24 py-2`} />

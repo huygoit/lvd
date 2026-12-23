@@ -5,7 +5,8 @@ import type { CustomerStatus, Dataset, InternalStatus, ProjectStage } from "@/mo
 
 function mapStage(stage: string): ProjectStage {
   if (stage === "dang_bao_gia") return "bao_gia";
-  if (stage === "da_chot") return "da_chot";
+  if (stage === "dang_soan_hop_dong") return "cho_quyet_dinh";
+  if (stage === "dang_thi_cong" || stage === "da_quyet_toan" || stage === "da_chot") return "da_chot";
   return "khao_sat";
 }
 

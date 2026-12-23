@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, Check, Download, FileSignature, Mail, MessageCircle } from "lucide-react";
 import { callApi } from "@/shared/client/api";
+import { CreateContractFromQuoteDialog } from "@/modules/contracts/create-from-quote-dialog";
 
 type Props = {
   backHref: string;
@@ -24,6 +25,7 @@ type Props = {
   allowSend: boolean;
   /** Báo giá đã duyệt, chưa có HĐ — hiện Soạn hợp đồng. */
   allowCreateContract: boolean;
+  quoteTitle: string;
 };
 
 /** Tách SĐT VN: dạng 0… (zalo.me) và 84… (deep link PC). */
@@ -87,12 +89,14 @@ export function PrintFooter({
   allowApprove,
   allowSend,
   allowCreateContract,
+  quoteTitle,
 }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [rev, setRev] = useState(revision);
   const [status, setStatus] = useState(internalStatus);
+  const [moTaoHd, setMoTaoHd] = useState(false);
 
   const showApprove = status === "cho_duyet" && allowApprove;
   const showSend = status === "da_duyet" && allowSend;
@@ -193,12 +197,13 @@ export function PrintFooter({
               </>
             ) : null}
             {showCreate ? (
-              <Link
-                href={`/hop-dong/moi?phien=${encodeURIComponent(versionId)}`}
+              <button
+                type="button"
                 className="inline-flex h-10 items-center gap-2 rounded-[12px] bg-emerald-600 px-4 text-sm font-semibold text-white"
+                onClick={() => setMoTaoHd(true)}
               >
                 <FileSignature className="size-4" aria-hidden /> Soạn hợp đồng
-              </Link>
+              </button>
             ) : null}
             <button
               type="button"
@@ -210,6 +215,13 @@ export function PrintFooter({
           </div>
         </div>
       </div>
+      <CreateContractFromQuoteDialog
+        open={moTaoHd}
+        versionId={versionId}
+        defaultName={quoteTitle}
+        quoteLabel={code}
+        onClose={() => setMoTaoHd(false)}
+      />
     </div>
   );
 }

@@ -88,6 +88,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
               createContract:
                 version.internalStatus === "da_duyet" &&
                 !version.contractId &&
+                !detail.projectContractId &&
                 version.customerStatus !== "tu_choi" &&
                 (version.authorId === user.id ||
                   hasAnyCapability(user, ["quotations.respond", "quotations.create", "contracts.create"])),

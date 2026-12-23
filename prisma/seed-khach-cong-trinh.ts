@@ -53,7 +53,7 @@ const congTrinh = [
     "vatPercent": 8,
     "ownerId": "2948eb40-4552-47a6-bde0-14472b92ab22",
     "note": "",
-    "stage": "da_chot",
+    "stage": "dang_thi_cong",
     "revision": 8,
     "createdAt": "2026-10-21T02:22:45.304Z"
   }

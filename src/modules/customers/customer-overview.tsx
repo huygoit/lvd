@@ -6,26 +6,12 @@ import { ActionBadge } from "@/shared/components/action-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/components/ui/table";
 import { cn } from "@/shared/lib/cn";
 import { ArchiveButton } from "@/modules/customers/contact-panel";
-import { customerTypeLabel } from "@/modules/customers/labels";
+import { customerTypeLabel, internalLabel, projectStageLabel } from "@/modules/customers/labels";
+import { formatVnd } from "@/shared/lib/money";
 
-const tabs = [
-  "Thông tin chung",
-  "Hợp đồng",
-  "Công trình",
-  "Đợt thanh toán",
-  "Hóa đơn",
-  "Hóa đơn đến hạn",
-  "Tài liệu",
-  "Ghi chú",
-] as const;
+const tabs = ["Thông tin chung", "Công trình", "Báo giá"] as const;
 
 type Tab = (typeof tabs)[number];
-
-const stats = [
-  { label: "Tổng công trình", value: "0" },
-  { label: "Tổng thu", value: "0" },
-  { label: "Hóa đơn đến hạn", value: "0" },
-];
 
 export function CustomerOverview({
   customer,
@@ -59,6 +45,8 @@ export function CustomerOverview({
     invoiceEmail: string;
     note: string;
     bankAccounts: { id: string; bankName: string; accountNumber: string; isPrimary: boolean }[];
+    projects: { id: string; code: string; name: string; stage: string }[];
+    quotations: { id: string; code: string; status: string; total: number }[];
   };
   canUpdate: boolean;
   canDelete: boolean;
@@ -171,24 +159,25 @@ export function CustomerOverview({
               />
             </div>
           </section>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {stats.map((item) => (
-              <article key={item.label} className="rounded-xl border border-line bg-white px-4 py-3">
-                <p className="text-sm text-muted">{item.label}</p>
-                <p className="mt-1 text-[28px] font-semibold leading-none text-ink">{item.value}</p>
-              </article>
-            ))}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <article className="rounded-xl border border-line bg-white px-4 py-3">
+              <p className="text-sm text-muted">Tổng công trình</p>
+              <p className="mt-1 text-[28px] font-semibold leading-none text-ink">{customer.projects.length}</p>
+            </article>
+            <article className="rounded-xl border border-line bg-white px-4 py-3">
+              <p className="text-sm text-muted">Tổng báo giá</p>
+              <p className="mt-1 text-[28px] font-semibold leading-none text-ink">{customer.quotations.length}</p>
+            </article>
           </div>
           <div className="grid gap-3 lg:grid-cols-2">
-            <Panel title="Công trình" headers={["Mã", "Tên", "Giai đoạn"]} />
-            <Panel title="Hóa đơn" headers={["Số hóa đơn", "Ngày", "Số tiền", "Trạng thái"]} />
+            <BangCongTrinh projects={customer.projects} />
+            <BangBaoGia quotations={customer.quotations} />
           </div>
         </div>
+      ) : tab === "Công trình" ? (
+        <BangCongTrinh projects={customer.projects} />
       ) : (
-        <section className="rounded-xl border border-dashed border-line bg-soft px-4 py-16 text-center">
-          <h2 className="text-base font-semibold text-ink">{tab}</h2>
-          <p className="mt-2 text-sm text-muted">Chưa nối dữ liệu.</p>
-        </section>
+        <BangBaoGia quotations={customer.quotations} />
       )}
     </div>
   );
@@ -207,20 +196,64 @@ function BangThongTin({ rows }: { rows: { label: string; value: string; wide?: b
   );
 }
 
-function Panel({ title, headers }: { title: string; headers: string[] }) {
+function BangCongTrinh({ projects }: { projects: { id: string; code: string; name: string; stage: string }[] }) {
   return (
     <section className="overflow-hidden rounded-xl border border-line bg-white">
-      <h3 className="border-b border-line px-4 py-3 text-sm font-semibold text-ink">{title}</h3>
+      <h3 className="border-b border-line px-4 py-3 text-sm font-semibold text-ink">Công trình</h3>
       <Table>
         <TableHeader>
           <TableRow className="bg-soft hover:bg-soft">
-            {headers.map((header) => <TableHead key={header}>{header}</TableHead>)}
+            <TableHead>Mã</TableHead>
+            <TableHead>Tên</TableHead>
+            <TableHead>Trạng thái</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          <TableRow>
-            <TableCell colSpan={headers.length} className="py-8 text-center text-sm text-muted">Chưa có dữ liệu.</TableCell>
+          {projects.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={3} className="py-8 text-center text-sm text-muted">Chưa có công trình.</TableCell>
+            </TableRow>
+          ) : projects.map((item) => (
+            <TableRow key={item.id}>
+              <TableCell>{item.code}</TableCell>
+              <TableCell>
+                <a className="font-medium text-primary" href={`/cong-trinh?mo=xem&ho-so=${item.id}`}>{item.name}</a>
+              </TableCell>
+              <TableCell>{projectStageLabel[item.stage as keyof typeof projectStageLabel] ?? item.stage}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </section>
+  );
+}
+
+function BangBaoGia({ quotations }: { quotations: { id: string; code: string; status: string; total: number }[] }) {
+  return (
+    <section className="overflow-hidden rounded-xl border border-line bg-white">
+      <h3 className="border-b border-line px-4 py-3 text-sm font-semibold text-ink">Báo giá</h3>
+      <Table>
+        <TableHeader>
+          <TableRow className="bg-soft hover:bg-soft">
+            <TableHead>Mã</TableHead>
+            <TableHead>Trạng thái nội bộ</TableHead>
+            <TableHead className="text-right">Giá trị sau thuế</TableHead>
           </TableRow>
+        </TableHeader>
+        <TableBody>
+          {quotations.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={3} className="py-8 text-center text-sm text-muted">Chưa có báo giá.</TableCell>
+            </TableRow>
+          ) : quotations.map((item) => (
+            <TableRow key={item.id}>
+              <TableCell>
+                <a className="font-medium text-primary" href={`/bao-gia?mo=sua&id=${item.id}`}>{item.code}</a>
+              </TableCell>
+              <TableCell>{internalLabel[item.status as keyof typeof internalLabel] ?? item.status}</TableCell>
+              <TableCell className="text-right tabular-nums">{formatVnd(item.total)}</TableCell>
+            </TableRow>
+          ))}
         </TableBody>
       </Table>
     </section>

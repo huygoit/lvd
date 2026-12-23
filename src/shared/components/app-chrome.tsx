@@ -132,7 +132,10 @@ export function AppChrome({
     menuButtonRef.current?.focus();
   }
 
-  const extra = groups.filter((group) => !primaryIds.has(group.id));
+  // Menu Hệ thống tách khỏi thanh nghiệp vụ, đặt góc trên bên phải sau tên tài khoản.
+  const heThong = groups.find((group) => group.id === "he-thong");
+  const thanhNghiepVu = groups.filter((group) => group.id !== "he-thong");
+  const extra = thanhNghiepVu.filter((group) => !primaryIds.has(group.id));
 
   return (
     <div className="thanh-tren sticky top-0 z-40 border-b border-line backdrop-blur-md">
@@ -149,6 +152,7 @@ export function AppChrome({
           </div>
           <NoticeMenu attention={attention} />
           <AccountMenu account={account} />
+          {heThong ? <NavEntry group={heThong} canhPhai gon /> : null}
           <button
             ref={menuButtonRef}
             type="button"
@@ -163,12 +167,12 @@ export function AppChrome({
       </header>
       <nav className="mx-auto hidden w-full max-w-[1600px] items-center gap-1 px-4 pb-2 md:flex sm:px-6 lg:px-8" aria-label="Nghiệp vụ">
         <div className="hidden items-center gap-1 xl:flex">
-          {groups.map((group) => (
+          {thanhNghiepVu.map((group) => (
             <NavEntry key={group.id} group={group} />
           ))}
         </div>
         <div className="flex items-center gap-1 xl:hidden">
-          {groups
+          {thanhNghiepVu
             .filter((group) => primaryIds.has(group.id))
             .map((group) => (
               <NavEntry key={group.id} group={group} />
@@ -192,7 +196,7 @@ export function AppChrome({
           </button>
         </div>
         <div className="space-y-1 overflow-y-auto p-3">
-          {groups.map((group) =>
+          {thanhNghiepVu.map((group) =>
             group.href ? (
               <Link key={group.id} href={group.href} className={cn("flex min-h-11 items-center gap-2 rounded-[12px] px-3 text-sm font-medium", focusRing)} onClick={closeMenu}>
                 <NavMark name={group.icon} className="size-4 text-navy" />
@@ -238,7 +242,7 @@ export function AppChrome({
   );
 }
 
-function NavEntry({ group }: { group: NavGroup }) {
+function NavEntry({ group, canhPhai = false, gon = false }: { group: NavGroup; canhPhai?: boolean; gon?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -288,20 +292,33 @@ function NavEntry({ group }: { group: NavGroup }) {
         ref={buttonRef}
         type="button"
         className={cn(
-          "inline-flex min-h-11 items-center gap-1.5 rounded-[12px] px-3 text-sm font-medium text-slate-700",
+          "inline-flex min-h-11 items-center gap-1.5 rounded-[12px] text-sm font-medium text-slate-700",
+          gon ? "size-11 justify-center text-navy" : "px-3",
           focusRing,
           active && "bg-soft font-semibold text-deep",
         )}
+        aria-label={group.label}
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen((value) => !value)}
       >
-        <NavMark name={group.icon} className="size-4 text-navy" />
-        {group.label}
-        <ChevronDown className="size-4" />
+        <NavMark name={group.icon} className={cn(gon ? "size-5" : "size-4", "text-navy")} />
+        {gon ? null : (
+          <>
+            {group.label}
+            <ChevronDown className="size-4" />
+          </>
+        )}
       </button>
       {open ? (
-        <div id={menuId} role="menu" className="absolute left-0 top-12 z-50 w-72 rounded-[14px] border border-line bg-white p-1.5 shadow-[var(--shadow-card)]">
+        <div
+          id={menuId}
+          role="menu"
+          className={cn(
+            "absolute top-12 z-50 w-72 rounded-[14px] border border-line bg-white p-1.5 shadow-[var(--shadow-card)]",
+            canhPhai ? "right-0" : "left-0",
+          )}
+        >
           {group.items.map((item) =>
             item.state === "link" && item.href ? (
               <Link

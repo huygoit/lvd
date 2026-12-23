@@ -33,7 +33,18 @@ type Row = {
   endedOn: string;
   vatPercent: number | null;
   progressPercent: number;
+  /** Có phiên bản báo giá khách đã đồng ý. */
+  coBaoGiaDongY: boolean;
 };
+
+function mauTrangThai(stage: string) {
+  if (stage === "dang_bao_gia") return "bg-amber-50 text-amber-800";
+  if (stage === "dang_soan_hop_dong") return "bg-sky-50 text-sky-800";
+  if (stage === "dang_thi_cong") return "bg-blue-50 text-blue-800";
+  if (stage === "da_quyet_toan") return "bg-emerald-50 text-emerald-800";
+  if (stage === "khong_trien_khai") return "bg-slate-200 text-slate-700";
+  return "bg-slate-100 text-slate-700";
+}
 
 type Customer = { id: string; code: string; name: string };
 type Mode = "xem" | "them" | "sua";
@@ -115,6 +126,15 @@ export function ProjectBoard({
   const [deleting, setDeleting] = useState(false);
   const addLineRef = useRef<HangMucActions | null>(null);
   const quyetToanRef = useRef<QuyetToanActions | null>(null);
+
+  // Đồng bộ lại khi điều hướng từ trang khác, vì state chỉ khởi tạo lúc gắn lần đầu.
+  useEffect(() => {
+    setMode(initialMode);
+    setTargetId(initialId);
+    setPresetCustomer(initialCustomerId);
+    setHangMuc(false);
+    setQuyetToan(false);
+  }, [initialMode, initialId, initialCustomerId]);
 
   useEffect(() => {
     if (mode !== "sua" || !targetId) return;
@@ -201,7 +221,7 @@ export function ProjectBoard({
       <form className="flex flex-wrap gap-2" action="/cong-trinh">
         <input name="q" defaultValue={q} placeholder="Mã, tên, địa chỉ, dự án" className={`${inputClass} max-w-sm`} />
         <select name="giai-doan" defaultValue={stage} className={`${selectClass} max-w-[220px]`}>
-          <option value="">Mọi giai đoạn</option>
+          <option value="">Mọi trạng thái</option>
           {Object.entries(projectStageLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
         <button className={buttonPrimary}><Filter className="size-4" aria-hidden /> Lọc</button>
@@ -215,14 +235,15 @@ export function ProjectBoard({
               <TableHead>Ngày bắt đầu</TableHead>
               <TableHead>Ngày kết thúc</TableHead>
               <TableHead>Khách hàng</TableHead>
-              <TableHead className="min-w-[200px]">Trạng thái</TableHead>
+              <TableHead className="whitespace-nowrap">Trạng thái</TableHead>
+              <TableHead className="min-w-[200px] whitespace-nowrap">Tiến độ công trình</TableHead>
               <TableHead className="text-right">Thao tác</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="py-8 text-center text-sm text-muted">Chưa có công trình.</TableCell>
+                <TableCell colSpan={8} className="py-8 text-center text-sm text-muted">Chưa có công trình.</TableCell>
               </TableRow>
             ) : null}
             {rows.map((row) => {
@@ -248,6 +269,11 @@ export function ProjectBoard({
                   <TableCell className="text-muted">{dateLabel(row.startedOn)}</TableCell>
                   <TableCell className="text-muted">{dateLabel(row.endedOn)}</TableCell>
                   <TableCell className="whitespace-normal text-ink">{row.customerName}</TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${mauTrangThai(row.stage)}`}>
+                      {projectStageLabel[row.stage as keyof typeof projectStageLabel] ?? row.stage}
+                    </span>
+                  </TableCell>
                   <TableCell>
                     <ProjectProgress percent={row.progressPercent} />
                   </TableCell>
@@ -283,22 +309,13 @@ export function ProjectBoard({
               {mode === "xem" && current ? (
                 <div className="flex flex-wrap items-center gap-4">
                   <ProjectProgress percent={current.progressPercent} />
-                  {canQuote || canEdit ? (
-                    <div className="flex gap-1.5">
-                      {canQuote ? (
-                        <ActionBadge
-                          tone="primary"
-                          onClick={() => router.push(`/bao-gia/moi?khach=${current.customerId}&cong-trinh=${current.id}`)}
-                        >
-                          <FileText className="size-3.5" aria-hidden /> Lập báo giá
-                        </ActionBadge>
-                      ) : null}
-                      {canEdit ? (
-                        <ActionBadge onClick={() => open("sua", current.id)}>
-                          <Pencil className="size-3.5" aria-hidden /> Sửa
-                        </ActionBadge>
-                      ) : null}
-                    </div>
+                  {canQuote && !current.coBaoGiaDongY ? (
+                    <ActionBadge
+                      tone="primary"
+                      onClick={() => router.push(`/bao-gia/moi?khach=${current.customerId}&cong-trinh=${current.id}`)}
+                    >
+                      <FileText className="size-3.5" aria-hidden /> Lập báo giá
+                    </ActionBadge>
                   ) : null}
                 </div>
               ) : null}
@@ -375,26 +392,6 @@ export function ProjectBoard({
                       </Button>
                     </>
                   ) : null}
-                </div>
-                <div className="ml-auto flex flex-wrap justify-end gap-2">
-                  {hangMuc && canEdit ? (
-                    <>
-                      <Button
-                        type="button"
-                        onClick={() => addLineRef.current?.importFile()}
-                        className="border-0 bg-[linear-gradient(135deg,#047857_0%,#059669_55%,#34d399_100%)] text-white shadow-[0_8px_18px_rgba(4,120,87,0.28)] hover:opacity-95 hover:bg-[linear-gradient(135deg,#047857_0%,#059669_55%,#34d399_100%)]"
-                      >
-                        <FileSpreadsheet className="size-4" aria-hidden /> Nạp hạng mục từ file
-                      </Button>
-                      <Button
-                        type="button"
-                        onClick={() => addLineRef.current?.importPhuLuc()}
-                        className="border-0 bg-[linear-gradient(135deg,#047857_0%,#059669_55%,#34d399_100%)] text-white shadow-[0_8px_18px_rgba(4,120,87,0.28)] hover:opacity-95 hover:bg-[linear-gradient(135deg,#047857_0%,#059669_55%,#34d399_100%)]"
-                      >
-                        <FileSpreadsheet className="size-4" aria-hidden /> Thêm hạng mục theo PLHĐ
-                      </Button>
-                    </>
-                  ) : null}
                   {quyetToan ? (
                     <>
                       <Button
@@ -423,15 +420,44 @@ export function ProjectBoard({
                       </Button>
                     </>
                   ) : null}
+                </div>
+                <div className="ml-auto flex flex-wrap justify-end gap-2">
+                  {hangMuc && canEdit ? (
+                    <>
+                      <Button
+                        type="button"
+                        onClick={() => addLineRef.current?.importFile()}
+                        className="border-0 bg-[linear-gradient(135deg,#047857_0%,#059669_55%,#34d399_100%)] text-white shadow-[0_8px_18px_rgba(4,120,87,0.28)] hover:opacity-95 hover:bg-[linear-gradient(135deg,#047857_0%,#059669_55%,#34d399_100%)]"
+                      >
+                        <FileSpreadsheet className="size-4" aria-hidden /> Nạp hạng mục từ file
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={() => addLineRef.current?.importPhuLuc()}
+                        className="border-0 bg-[linear-gradient(135deg,#047857_0%,#059669_55%,#34d399_100%)] text-white shadow-[0_8px_18px_rgba(4,120,87,0.28)] hover:opacity-95 hover:bg-[linear-gradient(135deg,#047857_0%,#059669_55%,#34d399_100%)]"
+                      >
+                        <FileSpreadsheet className="size-4" aria-hidden /> Thêm hạng mục theo PLHĐ
+                      </Button>
+                    </>
+                  ) : null}
                   {quyetToan && canEdit ? (
-                    <Button
-                      type="button"
-                      disabled={quyetToanRef.current?.busy}
-                      onClick={() => quyetToanRef.current?.luu()}
-                    >
-                      <Save className="size-4" aria-hidden />{" "}
-                      {quyetToanRef.current?.busy ? "Đang lưu…" : "Lưu bảng quyết toán"}
-                    </Button>
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={quyetToanRef.current?.busy}
+                        onClick={() => quyetToanRef.current?.luuNhap()}
+                      >
+                        <Save className="size-4" aria-hidden /> Lưu nháp
+                      </Button>
+                      <Button
+                        type="button"
+                        disabled={quyetToanRef.current?.busy}
+                        onClick={() => quyetToanRef.current?.chot()}
+                      >
+                        {quyetToanRef.current?.busy ? "Đang lưu…" : "Lưu và chốt quyết toán"}
+                      </Button>
+                    </>
                   ) : null}
                   <Button type="button" variant="outline" onClick={() => open(null)}>
                     <X className="size-4" aria-hidden /> Đóng

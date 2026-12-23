@@ -122,6 +122,14 @@ export function laDotTamUng(formTemplate: string, name: string) {
   return ten.startsWith("tạm ứng");
 }
 
+/** Đợt đầu là tạm ứng. Đợt có chữ quyết toán thì gắn loại quyết toán để tiến độ theo dõi được. */
+function loaiDotTuDieuKhoan(index: number, content: string) {
+  if (index === 0) return "tam_ung";
+  const ten = content.toLocaleLowerCase("vi");
+  if (ten.includes("quyết toán") || ten.includes("quyet toan")) return "quyet_toan";
+  return "thanh_toan";
+}
+
 /** Tính số tiền từ % × giá trị sau thuế trên nội dung HĐ (nếu có). */
 function soTienTuPhanTram(percent: number | null, giaTriSauThue: number) {
   if (percent === null || giaTriSauThue <= 0) return null;
@@ -150,7 +158,7 @@ async function damBaoDotTuDieuKhoan(contractId: string, contentJson: unknown, pa
         name: term.content.trim() || `Đợt ${index + 1}`,
         percent: safePercent,
         amount: soTienTuPhanTram(safePercent, giaTri),
-        formTemplate: index === 0 ? "tam_ung" : "thanh_toan",
+        formTemplate: loaiDotTuDieuKhoan(index, term.content),
         status: "chua_thu",
         note: "",
         sortOrder: index + 1,

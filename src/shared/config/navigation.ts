@@ -252,7 +252,7 @@ const groups: GroupDef[] = [
   },
   {
     id: "san-xuat",
-    label: "Sản xuất & thi công",
+    label: "Thi công",
     icon: "hard-hat",
     items: [
       {
@@ -489,15 +489,15 @@ export function buildNavigation(user: User): NavGroup[] {
     }
     const items = group.items.flatMap((screen) => {
       if (!hasAnyCapability(user, screen.caps)) return [];
-      const state = screenState(screen);
+      // Tạm ẩn menu chưa triển khai; bật lại bằng ready và moduleState khi làm xong.
+      if (screenState(screen) !== "link" || !screen.href) return [];
       return [
         {
           id: screen.id,
           label: screen.label,
-          href: state === "link" ? screen.href : undefined,
+          href: screen.href,
           icon: screen.icon,
-          state,
-          badge: state === "disabled" ? "Sắp triển khai" : undefined,
+          state: "link",
         } satisfies NavItem,
       ];
     });

@@ -16,6 +16,32 @@ export const signLabel = {
   da_ky: "Đã ký",
 } as const;
 
+/** Trạng thái làm việc trên danh sách và form chi tiết hợp đồng thi công. */
+export const contractWorkStatuses = ["dang_soan", "cho_ky", "da_ky", "da_thanh_ly"] as const;
+
+export type ContractWorkStatus = (typeof contractWorkStatuses)[number];
+
+export const contractWorkStatusLabel: Record<ContractWorkStatus, string> = {
+  dang_soan: "Đang soạn",
+  cho_ky: "Chờ ký",
+  da_ky: "Đã ký",
+  da_thanh_ly: "Đã thanh lý",
+};
+
+export function laTrangThaiHopDong(value: string): value is ContractWorkStatus {
+  return (contractWorkStatuses as readonly string[]).includes(value);
+}
+
+/** Đã ký hoặc đã thanh lý thì khóa nội dung thương mại và file mẫu khách. */
+export function hopDongKhoaNoiDung(status: string) {
+  return status === "da_ky" || status === "da_thanh_ly";
+}
+
+export function chuanTrangThaiHopDong(value: string | null | undefined): ContractWorkStatus {
+  const text = String(value ?? "").trim();
+  return laTrangThaiHopDong(text) ? text : "dang_soan";
+}
+
 export const effectLabel = {
   chua_hieu_luc: "Chưa hiệu lực",
   co_hieu_luc: "Có hiệu lực",

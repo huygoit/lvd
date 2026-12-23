@@ -6,9 +6,17 @@ import { writeAudit } from "@/modules/system/audit";
 import { assertAny, assertOwn, listOwner } from "@/modules/system/access";
 import { nextCode } from "@/modules/system/codes";
 import { rejectAdminPayload, seesAdminPrice } from "@/modules/contracts/guard";
-import { contractKindLabel, scopeKindLabel } from "@/modules/contracts/labels";
+import {
+  chuanTrangThaiHopDong,
+  contractKindLabel,
+  hopDongKhoaNoiDung,
+  laTrangThaiHopDong,
+  scopeKindLabel,
+  type ContractWorkStatus,
+} from "@/modules/contracts/labels";
 import { linePretax, placementError, sumLeaves, type ScopeLine } from "@/modules/contracts/money";
 import { currentQuantity, fabricationOver } from "@/modules/contracts/quantity";
+import { dongBoTrangThaiTuHopDong } from "@/modules/projects/stage";
 import { isYmd, todayYmd } from "@/shared/lib/dates";
 import {
   apGiaTriVaoNoiDung,
@@ -52,12 +60,42 @@ function optionalDelta(value: unknown) {
   return number;
 }
 
-function frozen(row: { signStatus: string; effectStatus: string }) {
-  return row.signStatus === "da_ky" || row.effectStatus !== "chua_hieu_luc";
+/** Một công trình chỉ được có một hợp đồng khách. */
+async function assertCongTrinhChuaCoHopDong(
+  db: { contract: { findFirst: typeof prisma.contract.findFirst } },
+  projectId: string,
+) {
+  const daCo = await db.contract.findFirst({
+    where: { projectId },
+    select: { code: true },
+    orderBy: { createdAt: "asc" },
+  });
+  if (daCo) throw new AppError(`Công trình đã có hợp đồng ${daCo.code}. Mỗi công trình chỉ có một hợp đồng.`, 400);
 }
 
-function assertDraft(row: { signStatus: string; effectStatus: string }) {
+function frozen(row: { status: string; signStatus: string; effectStatus: string }) {
+  return hopDongKhoaNoiDung(row.status) || row.signStatus === "da_ky" || row.effectStatus !== "chua_hieu_luc";
+}
+
+function assertDraft(row: { status: string; signStatus: string; effectStatus: string }) {
   if (frozen(row)) throw new AppError("Hợp đồng đã ký hoặc đã hiệu lực. Đổi phạm vi và giá phải qua đề xuất phát sinh.", 400);
+}
+
+function docTrangThai(value: unknown, fallback: string): ContractWorkStatus {
+  const text = String(value ?? "").trim() || fallback;
+  if (!laTrangThaiHopDong(text)) throw new AppError("Trạng thái hợp đồng không hợp lệ.", 400);
+  return text;
+}
+
+/** Đồng bộ chiều ký / thanh lý cũ để báo cáo vẫn đọc được. */
+function dongBoTrangThai(status: ContractWorkStatus, executionHienTai: string) {
+  const daKy = status === "da_ky" || status === "da_thanh_ly";
+  return {
+    status,
+    signStatus: daKy ? "da_ky" : "chua_ky",
+    executionStatus:
+      status === "da_thanh_ly" ? "da_thanh_ly" : executionHienTai === "da_thanh_ly" ? "dang_thuc_hien" : executionHienTai,
+  };
 }
 
 async function load(user: User, id: string) {
@@ -106,6 +144,10 @@ export function presentContract(user: User, row: ContractRow) {
         }
       : null,
     signedOn: row.signedOn,
+    status: chuanTrangThaiHopDong(row.status),
+    customerTemplate: row.customerTemplateKey
+      ? { fileName: row.customerTemplateFileName, kind: row.customerTemplateKind }
+      : null,
     internalStatus: row.internalStatus,
     signStatus: row.signStatus,
     effectStatus: row.effectStatus,
@@ -217,6 +259,7 @@ export async function createContract(
   const signedOn = String(input.signedOn ?? "").trim();
   if (signedOn && !isYmd(signedOn)) throw new AppError("Ngày ký không hợp lệ.", 400);
   return prisma.$transaction(async (tx) => {
+    await assertCongTrinhChuaCoHopDong(tx, project.id);
     const code = await nextCode(tx, "HD", now);
     const contract = await tx.contract.create({
       data: {
@@ -226,9 +269,12 @@ export async function createContract(
         projectId: project.id,
         customerId: customer.id,
         signedOn: signedOn || null,
+        status: "dang_soan",
+        signStatus: "chua_ky",
         ownerId: user.id,
       },
     });
+    await dongBoTrangThaiTuHopDong(tx, project.id);
     await writeAudit(tx, user.id, "tao", "hop_dong", contract.id, `Tạo hợp đồng ${code}`);
     return contract;
   });
@@ -257,6 +303,7 @@ export async function createFromQuotation(
   // Báo giá đã duyệt nội bộ là đủ để lập HĐ.
   if (version.internalStatus !== "da_duyet") throw new AppError("Chỉ lập hợp đồng từ báo giá đã duyệt.", 400);
   if (version.contract) return prisma.contract.findUniqueOrThrow({ where: { id: version.contract.id } });
+  await assertCongTrinhChuaCoHopDong(prisma, version.quotation.projectId);
   assertOwn(user, "projects.view", "projects.view.assigned", version.ownerId);
 
   const { areaFromSizeMilli, normalizeAccessories } = await import("@/modules/quotations/calc");
@@ -282,6 +329,7 @@ export async function createFromQuotation(
   return prisma.$transaction(async (tx) => {
     const again = await tx.contract.findUnique({ where: { quotationVersionId: version.id } });
     if (again) return again;
+    await assertCongTrinhChuaCoHopDong(tx, version.quotation.projectId);
     const code = await nextCode(tx, "HD", now);
     const name = (opts.name ?? "").trim() || version.title.trim() || `Hợp đồng ${version.projectName || code}`;
     const content = seedContractContent({
@@ -328,7 +376,8 @@ export async function createFromQuotation(
         customerId: version.quotation.customerId,
         quotationVersionId: version.id,
         signedOn: signedOn || null,
-        signStatus: signedOn ? "da_ky" : "chua_ky",
+        status: "dang_soan",
+        signStatus: "chua_ky",
         ownerId: user.id,
         contentJson: content,
       },
@@ -344,11 +393,8 @@ export async function createFromQuotation(
         where: { id: version.id },
         data: { customerStatus: "chap_thuan", acceptedOn: ngay, revision: { increment: 1 } },
       });
-      await tx.project.update({
-        where: { id: version.quotation.projectId },
-        data: { stage: "da_chot" },
-      });
     }
+    await dongBoTrangThaiTuHopDong(tx, version.quotation.projectId);
 
     // Hạng mục báo giá → phạm vi HĐ (ContractLine) + hạng mục công trình.
     let lineSort = 1;
@@ -375,13 +421,15 @@ export async function createFromQuotation(
       lineSort += 1;
     }
 
+    // Công trình đã có hạng mục thì giữ nguyên, không chép thêm từ báo giá kẻo cộng trùng.
+    const daCoHangMuc = await tx.projectItem.count({ where: { projectId: version.quotation.projectId } });
     const cuoi = await tx.projectItem.findFirst({
       where: { projectId: version.quotation.projectId },
       orderBy: { sortOrder: "desc" },
       select: { sortOrder: true },
     });
     let sortOrder = (cuoi?.sortOrder ?? 0) + 1;
-    for (const item of version.items) {
+    for (const item of daCoHangMuc > 0 ? [] : version.items) {
       const laNhom = item.calcMethod === "nhom";
       let quantityMilli = 0;
       if (!laNhom) {
@@ -433,17 +481,28 @@ export async function updateContract(user: User, id: string, body: Record<string
   if (signedOnRaw && !isYmd(signedOnRaw)) throw new AppError("Ngày ký không hợp lệ.", 400);
   const content = body.content !== undefined ? chuanNoiDungHopDong(body.content) : null;
   if (body.content !== undefined && !content) throw new AppError("Nội dung hợp đồng không hợp lệ.", 400);
+  if (content && hopDongKhoaNoiDung(current.status)) {
+    throw new AppError("Hợp đồng đã ký. Nội dung thương mại không sửa trực tiếp.", 400);
+  }
+  const status = body.status === undefined ? chuanTrangThaiHopDong(current.status) : docTrangThai(body.status, current.status);
+  if ((status === "da_ky" || status === "da_thanh_ly") && !signedOnRaw) {
+    throw new AppError("Cần ngày ký trước khi ghi Đã ký hoặc Đã thanh lý.", 400);
+  }
+  if (status === "da_thanh_ly" && current.status !== "da_ky" && current.status !== "da_thanh_ly") {
+    throw new AppError("Chỉ thanh lý hợp đồng đã ký.", 400);
+  }
   const data: Prisma.ContractUpdateManyMutationInput = {
     name,
     signedOn: signedOnRaw || null,
+    ...dongBoTrangThai(status, current.executionStatus),
     revision: { increment: 1 },
     ...(content ? { contentJson: content } : {}),
   };
-  if (signedOnRaw) {
-    data.signStatus = "da_ky";
-  }
   const updated = await prisma.contract.updateMany({ where: { id, revision }, data });
   if (updated.count === 0) throw new AppError("Hợp đồng vừa được cập nhật. Hãy tải lại.", 409);
+  if (status !== current.status) {
+    await dongBoTrangThaiTuHopDong(prisma, current.projectId);
+  }
   await prisma.auditLog.create({ data: { actorId: user.id, action: "sua", entityType: "hop_dong", entityId: id, summary: `Cập nhật ${current.code}` } });
   return getContract(user, id);
 }
@@ -707,7 +766,11 @@ export async function actContract(user: User, id: string, action: string, body: 
     if (current.internalStatus !== "da_duyet") throw new AppError("Nội bộ chưa duyệt thì chưa ghi nhận ký.", 400);
     const signedOn = String(body.signedOn ?? "").trim();
     if (!signedOn) throw new AppError("Cần ngày ký.", 400);
-    await prisma.contract.update({ where: { id }, data: { signStatus: "da_ky", signedOn, revision: { increment: 1 } } });
+    await prisma.contract.update({
+      where: { id },
+      data: { status: "da_ky", signStatus: "da_ky", signedOn, revision: { increment: 1 } },
+    });
+    await dongBoTrangThaiTuHopDong(prisma, current.projectId);
   } else if (action === "ghi-hieu-luc") {
     assertAny(user, ["contracts.effect"]);
     if (current.signStatus !== "da_ky") throw new AppError("Chưa ghi nhận ký thì chưa đặt hiệu lực.", 400);

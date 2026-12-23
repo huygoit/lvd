@@ -1,8 +1,8 @@
 // Số Tổng quan công trình — lãi lỗ quản trị theo feedback:
 // (1) VAT đầu ra · (2) VAT đầu vào · (A) LN trước thuế · (B) VAT phải nộp · LN ròng = (A)−(B)−TNDN
-// Giá trị trước thuế lấy từ hạng mục. VAT ưu tiên sổ hóa đơn khi đã có HĐ.
+// Giá trị trước thuế lấy theo cơ sở đang xem. VAT ưu tiên sổ hóa đơn khi đã có HĐ.
 
-export const GHI_CHU_GIA_TRI = "Giá trị lấy từ hạng mục công trình, chưa phải giá hợp đồng đã ký.";
+export const GHI_CHU_GIA_TRI = "Chưa chốt thì xem theo hợp đồng. Đã chốt thì mặc định xem theo quyết toán.";
 export const GHI_CHU_LOI_NHUAN_RONG = "Chưa trừ thuế thu nhập doanh nghiệp.";
 export const GHI_CHU_DA_TRU_THUE = "Đã trừ VAT phải nộp và thuế thu nhập doanh nghiệp.";
 
@@ -115,7 +115,7 @@ export function tinhSoTongQuan(input: {
   const soHangMuc = input.thanhTien.length;
   const truocThue = soHangMuc === 0 ? null : input.thanhTien.reduce((tong, tien) => tong + tien, 0);
 
-  // VAT đầu ra cam kết = hạng mục × % (khi chưa có hóa đơn đầu ra).
+  // VAT đầu ra cam kết = giá trị trước thuế × % (khi chưa có hóa đơn đầu ra).
   let vatDauRaCamKet: number | null = null;
   let thieuSauThue: string | null = null;
   if (soHangMuc === 0) {
@@ -144,7 +144,7 @@ export function tinhSoTongQuan(input: {
 
   const sauThue = truocThue === null || vatDauRa === null ? null : truocThue + vatDauRa;
 
-  // Chi phí chung = % × doanh thu trước thuế hạng mục. Không VAT.
+  // Chi phí chung = % × doanh thu trước thuế của cơ sở đang xem. Không VAT.
   let chiPhiChung: number | null = 0;
   let thieuChiPhi: string | null = null;
   if (input.tyLeChungBps.length > 0 && truocThue === null) {

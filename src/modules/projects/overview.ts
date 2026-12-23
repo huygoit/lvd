@@ -4,6 +4,7 @@ import { AppError } from "@/shared/errors";
 import { assertOwn } from "@/modules/system/access";
 import { costCategoryLabel, type CostCategory } from "@/modules/projects/cost-fields";
 import { tongTienHangMuc } from "@/modules/projects/items";
+import { chuanNoiDungHopDong } from "@/modules/contracts/document";
 import {
   donGomVat,
   orderLineAmount,
@@ -23,9 +24,12 @@ import {
 
 const HO_SO_CONG_TY = "mac-dinh";
 
+/** Cơ sở đang xem trên Tổng quan: hợp đồng, hoặc quyết toán đã chốt. */
+export type NguonTongQuan = "hop_dong" | "quyet_toan";
+
 /** Thu chi vận hành trên Tổng quan — tách khỏi lãi lỗ. */
 export type ThuChiTongQuan = {
-  /** Dự kiến thu = giá trị hạng mục sau thuế. */
+  /** Dự kiến thu = giá trị sau thuế của cơ sở đang xem. */
   thuDuKien: number | null;
   /** Đã thu qua đợt thanh toán HĐ (status da_thu). */
   thuThucTe: number;
@@ -43,11 +47,30 @@ export type ThuChiTongQuan = {
   chiThucTeVanChuyen: number;
 };
 
+/** Số một cơ sở: hợp đồng hoặc quyết toán. */
+export type XemTongQuan = SoTongQuan & {
+  thuChi: ThuChiTongQuan;
+};
+
 export type BangTongQuan = SoTongQuan & {
   nhomChiPhi: NhomChiPhi[];
   khoanChung: { name: string; rateBps: number }[];
   hienChiPhiChung: boolean;
   thuChi: ThuChiTongQuan;
+  /** Cơ sở mặc định: quyết toán nếu đã chốt, còn lại là hợp đồng. */
+  nguonMacDinh: NguonTongQuan;
+  /** Tab hợp đồng lấy số hợp đồng đã ký, hoặc hạng mục khi chưa ký. */
+  nguonHopDong: "hop_dong" | "hang_muc";
+  hopDongDaKy: boolean;
+  theoNguon: {
+    hop_dong: XemTongQuan;
+    quyet_toan: XemTongQuan | null;
+  };
+  /** Giá trị hợp đồng sau thuế. Chưa có hợp đồng thì null. */
+  hopDongSauThue: number | null;
+  hopDongMa: string | null;
+  /** Giá trị quyết toán đã chốt, sau thuế. Chưa chốt thì null. */
+  quyetToanSauThue: number | null;
 };
 
 function soTien(amount: bigint) {
@@ -59,6 +82,40 @@ function soTien(amount: bigint) {
 function nhanNhom(nhom: string) {
   if (nhom in costCategoryLabel) return costCategoryLabel[nhom as CostCategory];
   return nhom;
+}
+
+type HopDongXem = {
+  code: string;
+  signedOn: string | null;
+  createdAt: Date;
+  contentJson: unknown;
+  status: string;
+  signStatus: string;
+};
+
+function hopDongDaKy(row: HopDongXem) {
+  return row.status === "da_ky" || row.status === "da_thanh_ly" || row.signStatus === "da_ky";
+}
+
+function sapHopDong(a: HopDongXem, b: HopDongXem) {
+  const ngay = (b.signedOn ?? "").localeCompare(a.signedOn ?? "");
+  if (ngay !== 0) return ngay;
+  return b.createdAt.getTime() - a.createdAt.getTime();
+}
+
+/** Chỉ lấy hợp đồng đã ký. Chưa ký thì Tổng quan giữ hạng mục. */
+function chonHopDong(rows: HopDongXem[]) {
+  return [...rows].sort(sapHopDong).find(hopDongDaKy) ?? null;
+}
+
+function giaTriHopDong(contentJson: unknown) {
+  const noi = chuanNoiDungHopDong(contentJson);
+  const truoc = Math.round(Number(noi?.gia_tri_truoc_thue ?? 0));
+  const sau = Math.round(Number(noi?.gia_tri_sau_thue ?? 0));
+  return {
+    truoc: truoc > 0 ? truoc : null,
+    sau: sau > 0 ? sau : null,
+  };
 }
 
 type DongDon = {
@@ -145,12 +202,19 @@ export function tachVatDonHang(don: {
 export async function readProjectOverview(user: User, projectId: string): Promise<BangTongQuan> {
   const project = await prisma.project.findUnique({
     where: { id: projectId },
-    select: { id: true, ownerId: true, vatPercent: true },
+    select: {
+      id: true,
+      ownerId: true,
+      vatPercent: true,
+      settlementStatus: true,
+      settlementPretax: true,
+      settlementAfterTax: true,
+    },
   });
   if (!project) throw new AppError("Không tìm thấy công trình.", 404);
   assertOwn(user, "projects.view", "projects.view.assigned", project.ownerId);
 
-  const [hangMuc, chiPhi, donHang, chung, hoSo, giaCong, tienVanChuyen, thuThucTe, chiDon, chiGc, chiVc, hoaDonRows] =
+  const [hangMuc, chiPhi, donHang, chung, hoSo, giaCong, tienVanChuyen, thuThucTe, chiDon, chiGc, chiVc, hoaDonRows, hopDongKy] =
     await Promise.all([
       prisma.projectItem.findMany({
         where: { projectId },
@@ -227,6 +291,10 @@ export async function readProjectOverview(user: User, projectId: string): Promis
           amountWithTax: true,
         },
       }),
+      prisma.contract.findMany({
+        where: { projectId },
+        select: { code: true, signedOn: true, createdAt: true, contentJson: true, status: true, signStatus: true },
+      }),
     ]);
 
   const theoNhom = new Map<string, number>();
@@ -251,20 +319,7 @@ export async function readProjectOverview(user: User, projectId: string): Promis
   const thay = thayChiPhiChung(user);
   const tienCongTrinh = tienChi.reduce((tong, tien) => tong + tien, 0);
   const hoaDon = congHoaDonTongQuan(hoaDonRows);
-  const so = tinhSoTongQuan({
-    vatPercent: project.vatPercent,
-    thanhTien: [tongTienHangMuc(hangMuc)],
-    tyLeChungBps: thay ? chung.map((dong) => dong.rateBps) : [],
-    tienDonHangTruocThue,
-    vatDonHang,
-    tienCongTrinh,
-    tienGiaCongTruocThue: giaCong.truocThue,
-    vatGiaCong: giaCong.vat,
-    tienVanChuyenTruocThue: tienVanChuyen,
-    vatVanChuyen: 0,
-    thueTndnBps: hoSo?.incomeTaxBps ?? null,
-    hoaDon,
-  });
+  const tyLeChungBps = thay ? chung.map((dong) => dong.rateBps) : [];
 
   const daThu = Number(thuThucTe._sum.amount ?? 0);
   let daChiGiaCong = chiGc._sum.amount ?? 0;
@@ -287,23 +342,65 @@ export async function readProjectOverview(user: User, projectId: string): Promis
     giaCong.vat +
     tienVanChuyen +
     tienCongTrinh;
-  const thuDuKien = so.sauThue;
+
+  function xemTheo(tienTruocThue: number): XemTongQuan {
+    const so = tinhSoTongQuan({
+      vatPercent: project.vatPercent,
+      thanhTien: [tienTruocThue],
+      tyLeChungBps,
+      tienDonHangTruocThue,
+      vatDonHang,
+      tienCongTrinh,
+      tienGiaCongTruocThue: giaCong.truocThue,
+      vatGiaCong: giaCong.vat,
+      tienVanChuyenTruocThue: tienVanChuyen,
+      vatVanChuyen: 0,
+      thueTndnBps: hoSo?.incomeTaxBps ?? null,
+      hoaDon,
+    });
+    const thuDuKien = so.sauThue;
+    return {
+      ...so,
+      soHangMuc: hangMuc.filter((dong) => dong.kind !== "nhom").length,
+      thuChi: {
+        thuDuKien,
+        thuThucTe: daThu,
+        thuConLai: thuDuKien === null ? null : Math.max(0, thuDuKien - daThu),
+        chiCamKet,
+        chiThucTe,
+        chiConLai: Math.max(0, chiCamKet - chiThucTe),
+        chiThucTeDonHang,
+        chiThucTeGiaCong: daChiGiaCong,
+        chiThucTeVanChuyen,
+      },
+    };
+  }
+
+  const hopDong = chonHopDong(hopDongKy);
+  const giaHopDong = giaTriHopDong(hopDong?.contentJson);
+  const tienHangMuc = tongTienHangMuc(hangMuc);
+  // Chưa ký hoặc hợp đồng chưa có giá trị thì giữ hạng mục.
+  const nguonHopDong = giaHopDong.truoc != null ? "hop_dong" : "hang_muc";
+  const xemHopDong = xemTheo(giaHopDong.truoc ?? tienHangMuc);
+  const daChot = project.settlementStatus === "da_chot" && (project.settlementPretax ?? 0) > 0;
+  const xemQuyetToan = daChot ? xemTheo(project.settlementPretax ?? 0) : null;
+  const nguonMacDinh: NguonTongQuan = xemQuyetToan ? "quyet_toan" : "hop_dong";
+  const xemMacDinh = xemQuyetToan ?? xemHopDong;
+  const hopDongSauThue = giaHopDong.sau;
+  const quyetToanSauThue =
+    daChot && (project.settlementAfterTax ?? 0) > 0 ? project.settlementAfterTax : null;
 
   return {
-    ...so,
+    ...xemMacDinh,
+    nguonMacDinh,
+    nguonHopDong,
+    hopDongDaKy: hopDong ? hopDongDaKy(hopDong) : false,
+    theoNguon: { hop_dong: xemHopDong, quyet_toan: xemQuyetToan },
+    hopDongSauThue,
+    hopDongMa: hopDong?.code ?? null,
+    quyetToanSauThue,
     nhomChiPhi,
     khoanChung: thay ? chung.map((dong) => ({ name: dong.name, rateBps: dong.rateBps })) : [],
     hienChiPhiChung: thay,
-    thuChi: {
-      thuDuKien,
-      thuThucTe: daThu,
-      thuConLai: thuDuKien === null ? null : Math.max(0, thuDuKien - daThu),
-      chiCamKet,
-      chiThucTe,
-      chiConLai: Math.max(0, chiCamKet - chiThucTe),
-      chiThucTeDonHang,
-      chiThucTeGiaCong: daChiGiaCong,
-      chiThucTeVanChuyen,
-    },
   };
 }

@@ -4,10 +4,11 @@ import { prisma } from "@/shared/db";
 import { AppError } from "@/shared/errors";
 import { tongTienHangMuc } from "@/modules/projects/items";
 import { tinhSoTongQuan } from "@/modules/projects/overview-figures";
+import { chuanNoiDungHopDong } from "@/modules/contracts/document";
 import { writeAudit } from "@/modules/system/audit";
 import { assertOwn } from "@/modules/system/access";
 
-// rateBps là phần vạn. 2,5% lưu 250. Nhân với tổng doanh thu trước thuế của hạng mục.
+// rateBps là phần vạn. 2,5% lưu 250. Nhân với doanh thu trước thuế đang dùng trên Tổng quan.
 
 export type KhoanChung = {
   id: string;
@@ -59,8 +60,11 @@ function batBuoc(user: User, quyen: Capability) {
 }
 
 async function doanhThuTruocThue(projectId: string) {
-  const [project, lines] = await Promise.all([
-    prisma.project.findUnique({ where: { id: projectId }, select: { vatPercent: true } }),
+  const [project, lines, hopDongs] = await Promise.all([
+    prisma.project.findUnique({
+      where: { id: projectId },
+      select: { vatPercent: true, settlementStatus: true, settlementPretax: true },
+    }),
     prisma.projectItem.findMany({
       where: { projectId },
       select: {
@@ -73,10 +77,28 @@ async function doanhThuTruocThue(projectId: string) {
         kind: true,
       },
     }),
+    prisma.contract.findMany({
+      where: { projectId },
+      select: { signedOn: true, createdAt: true, contentJson: true, status: true, signStatus: true },
+    }),
   ]);
+  // Cùng gốc mặc định với Tổng quan: hợp đồng đã ký, đã chốt thì quyết toán. Chưa ký thì hạng mục.
+  let tienDoanhThu = tongTienHangMuc(lines);
+  const sap = [...hopDongs].sort((a, b) => {
+    const ngay = (b.signedOn ?? "").localeCompare(a.signedOn ?? "");
+    if (ngay !== 0) return ngay;
+    return b.createdAt.getTime() - a.createdAt.getTime();
+  });
+  const hopDong =
+    sap.find((row) => row.status === "da_ky" || row.status === "da_thanh_ly" || row.signStatus === "da_ky") ?? null;
+  const pretaxHopDong = Math.round(Number(chuanNoiDungHopDong(hopDong?.contentJson)?.gia_tri_truoc_thue ?? 0));
+  if (pretaxHopDong > 0) tienDoanhThu = pretaxHopDong;
+  if (project?.settlementStatus === "da_chot" && (project.settlementPretax ?? 0) > 0) {
+    tienDoanhThu = project.settlementPretax ?? tienDoanhThu;
+  }
   return tinhSoTongQuan({
     vatPercent: project?.vatPercent ?? null,
-    thanhTien: [tongTienHangMuc(lines)],
+    thanhTien: [tienDoanhThu],
     tyLeChungBps: [],
     tienDonHang: 0,
     tienCongTrinh: 0,

@@ -1,4 +1,4 @@
-import { formatCount, formatVnd } from "@/shared/lib/money";
+import { formatCount } from "@/shared/lib/money";
 import { readVnd } from "@/shared/lib/vnd-words";
 import { chuanDotThanhToan, type PaymentMilestone } from "@/modules/quotations/document";
 
@@ -243,7 +243,7 @@ export function dieuKhoanThanhToan(
     luyKe += percent;
     const amount = Math.round((tongSauThue * percent) / 100);
     const bangChu = amount > 0 ? readVnd(amount) : "Không đồng chẵn";
-    return `${term.content || "Đợt thanh toán"}: ${percent}% giá trị Hợp đồng (lũy kế ${luyKe}%), tương ứng ${formatVnd(amount)} đồng (Bằng chữ: ${bangChu}).`;
+    return `${term.content || "Đợt thanh toán"}: ${percent}% giá trị Hợp đồng (lũy kế ${luyKe}%), tương ứng ${formatCount(amount)} đồng (Bằng chữ: ${bangChu}).`;
   });
 }
 

@@ -156,7 +156,12 @@ async function tinhChoProject(project: {
   return tinhTienDo({
     daKhoiTao: true,
     coBaoGia: project._count.quotations > 0,
-    khachChot: project.stage === "da_chot" || project.quotations.some((q) => q.versions.length > 0),
+    khachChot:
+      project.stage === "dang_soan_hop_dong" ||
+      project.stage === "dang_thi_cong" ||
+      project.stage === "da_quyet_toan" ||
+      project.stage === "da_chot" ||
+      project.quotations.some((q) => q.versions.length > 0),
     daKyHopDong: project.contracts.length > 0,
     giaoDa: giao.giaoDa,
     giaoKeHoach: giao.giaoKeHoach,

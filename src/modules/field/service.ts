@@ -27,7 +27,7 @@ export function canOpenFieldHome(user: User) {
 export type SupplyLineInput = {
   name?: string;
   unit?: string;
-  quantity?: string;
+  quantity?: string | number;
   note?: string;
   materialId?: string;
   materialCode?: string;
@@ -45,8 +45,9 @@ function cleanDate(value: string) {
   return text;
 }
 
-function quantityMilli(value: string | undefined) {
-  const raw = (value ?? "").trim().replace(",", ".");
+function quantityMilli(value: string | number | undefined) {
+  // Form gửi chuỗi; API có thể nhận số. Không gọi trim trên số kẻo vỡ phiếu.
+  const raw = String(value ?? "").trim().replace(",", ".");
   if (!raw) throw new AppError("Cần số lượng.", 400);
   const amount = Number(raw);
   if (!Number.isFinite(amount) || amount <= 0) throw new AppError("Số lượng phải lớn hơn 0.", 400);

@@ -382,6 +382,8 @@ export function CustomerBoard({
                       invoiceEmail: detail.invoiceEmail,
                       note: detail.note,
                       bankAccounts: detail.bankAccounts,
+                      projects: detail.projects,
+                      quotations: detail.quotations,
                     }}
                     canUpdate={canUpdate}
                     canDelete={canDelete}

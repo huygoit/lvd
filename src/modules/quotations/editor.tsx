@@ -23,6 +23,7 @@ import {
   tongPhanTramThanhToan,
 } from "@/modules/quotations/document";
 import { QuoteStatusBadges } from "@/modules/quotations/quote-sheet";
+import { CreateContractFromQuoteDialog } from "@/modules/contracts/create-from-quote-dialog";
 import {
   applyTax,
   areaFromSizeMilli,
@@ -403,6 +404,7 @@ export function QuoteEditor({
   const [notice, setNotice] = useState(() => readFlash()?.text ?? "");
   const [revision, setRevision] = useState(version.revision);
   const [panel, setPanel] = useState<"" | "duyet" | "sua" | "gui" | "phan-hoi" | "ban-moi" | "sao-chep">("");
+  const [moTaoHd, setMoTaoHd] = useState(false);
   const [reason, setReason] = useState("");
   const [recipientName, setRecipientName] = useState(customerName);
   const [channel, setChannel] = useState("zalo");
@@ -873,10 +875,15 @@ export function QuoteEditor({
           </button>
         </>
       ) : null}
+      {flags.respond ? (
+        <button type="button" className={buttonGhost} disabled={busy} onClick={() => setPanel("phan-hoi")}>
+          Ghi nhận phản hồi
+        </button>
+      ) : null}
       {flags.createContract ? (
-        <Link href={`/hop-dong/moi?phien=${encodeURIComponent(version.id)}`} className={buttonPrimary}>
+        <button type="button" className={buttonPrimary} onClick={() => setMoTaoHd(true)}>
           <FileSignature className="size-4" aria-hidden /> Soạn hợp đồng
-        </Link>
+        </button>
       ) : null}
       <Link
         href={`/in/bao-gia/${quoteId}?v=${version.id}`}
@@ -1900,6 +1907,13 @@ export function QuoteEditor({
     ) : themHangMuc ? (
       <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">{themHangMuc}</div>
     ) : null}
+      <CreateContractFromQuoteDialog
+        open={moTaoHd}
+        versionId={version.id}
+        defaultName={version.title || projectName}
+        quoteLabel={`${code} · phiên bản ${version.number}`}
+        onClose={() => setMoTaoHd(false)}
+      />
     </>
   );
 }

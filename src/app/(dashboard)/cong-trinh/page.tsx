@@ -96,6 +96,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
         endedOn: row.endedOn,
         vatPercent: row.vatPercent,
         progressPercent: tienDoMap.get(row.id) ?? 5,
+        coBaoGiaDongY: row.quotations.some((quotation) => quotation.versions.length > 0),
       }))}
     />
   );

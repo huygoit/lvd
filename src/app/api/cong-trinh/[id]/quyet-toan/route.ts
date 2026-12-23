@@ -1,6 +1,7 @@
 import { actor, readJson, run } from "@/shared/http";
 import { AppError } from "@/shared/errors";
 import {
+  chotSettlement,
   copySettlementFromItems,
   listSettlement,
   replaceSettlement,
@@ -30,6 +31,7 @@ export async function PUT(request: Request, context: Context) {
     const body = await readJson(request);
     if (body?.dongBoHangMuc === true) return syncSettlementFromItems(user, id);
     if (body?.tuHangMuc === true) return copySettlementFromItems(user, id);
+    if (body?.chot === true) return chotSettlement(user, id);
     const items = Array.isArray(body?.items) ? body.items : Array.isArray(body) ? body : null;
     if (!items) throw new AppError("Cần gửi danh sách dòng quyết toán.", 400);
     return replaceSettlement(user, id, items);

@@ -97,7 +97,18 @@ export async function listProjects(user: User, filters: { q?: string; customerId
   };
   return prisma.project.findMany({
     where,
-    include: { customer: { select: { id: true, name: true, code: true } } },
+    include: {
+      customer: { select: { id: true, name: true, code: true } },
+      quotations: {
+        select: {
+          versions: {
+            where: { customerStatus: "chap_thuan" },
+            select: { id: true },
+            take: 1,
+          },
+        },
+      },
+    },
     orderBy: { createdAt: "desc" },
     take: 100,
   });

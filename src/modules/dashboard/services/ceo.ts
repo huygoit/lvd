@@ -285,7 +285,7 @@ export async function loadCeoDashboard(user: User, ky: KyBaoCao, now = new Date(
   const tyLeThang = thang_ + thua > 0 ? (thang_ / (thang_ + thua)) * 100 : null;
 
   // ——— Danh mục công trình đã chốt ———
-  const dangChay = projects.filter((p) => p.stage === "da_chot");
+  const dangChay = projects.filter((p) => p.stage === "dang_thi_cong" || p.stage === "da_chot");
   const tienDo = await mapTienDoPhanTram(dangChay.map((p) => p.id)).catch(() => new Map<string, number>());
   const danhMuc: CongTrinhDanhMuc[] = [];
   await Promise.all(

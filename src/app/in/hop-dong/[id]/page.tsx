@@ -30,6 +30,17 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
     rethrowPage(error);
   }
   if (!contract?.content) notFound();
+  // Mẫu khách là gốc: không in mẫu Liên Việt Door.
+  if (contract.customerTemplate) {
+    return (
+      <main className="mx-auto max-w-lg px-4 py-16 text-center">
+        <p className="text-sm text-muted">Hợp đồng {contract.code} dùng mẫu khách hàng.</p>
+        <a className="mt-4 inline-flex text-sm font-semibold text-primary" href={`/api/hop-dong/${contract.id}/mau-khach`}>
+          Tải {contract.customerTemplate.fileName}
+        </a>
+      </main>
+    );
+  }
 
   const mau = await getContractTemplateBundle();
   const values = valueMapHopDong(contract.content);

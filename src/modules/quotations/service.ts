@@ -23,6 +23,7 @@ import {
   stripChuaVatNote,
 } from "@/modules/quotations/document";
 import { getTieuChuanBaoGia } from "@/modules/settings/quote-standard";
+import { nangKhiCoBaoGia } from "@/modules/projects/stage";
 import { canonMeasureUnit } from "@/shared/catalog/units";
 
 export type LineInput = ItemInput & {
@@ -243,11 +244,19 @@ export async function getQuotation(user: User, id: string) {
   const authorIds = [...new Set(row.versions.map((version) => version.authorId))];
   const authors = await prisma.staff.findMany({ where: { id: { in: authorIds } }, select: { id: true, name: true } });
   const authorName = new Map(authors.map((item) => [item.id, item.name]));
+  // Một công trình chỉ một hợp đồng — nút Soạn HĐ phải nhìn cả công trình, không chỉ phiên bản này.
+  const hopDongCongTrinh = await prisma.contract.findFirst({
+    where: { projectId: row.projectId },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, code: true },
+  });
   return {
     id: row.id,
     code: row.code,
     customerId: row.customerId,
     projectId: row.projectId,
+    projectContractId: hopDongCongTrinh?.id ?? null,
+    projectContractCode: hopDongCongTrinh?.code ?? null,
     customer: {
       id: row.customer.id,
       name: row.customer.name,
@@ -396,6 +405,7 @@ export async function createQuotation(
         quoteNote: tieuChuan.quoteNote,
       },
     });
+    await nangKhiCoBaoGia(tx, project.id);
     await writeAudit(tx, user.id, "tao", "bao_gia", quotation.id, `Tạo ${quotation.code} phiên bản 1`);
     return { id: quotation.id, versionId: version.id };
   });
@@ -622,7 +632,7 @@ export async function submitVersion(user: User, quotationId: string, versionId: 
     });
     if (saved.count === 0) throw new AppError("Phiên bản vừa được người khác cập nhật. Hãy tải lại.", 409);
     await tx.quotationApproval.create({ data: { versionId, action: "gui_duyet", actorId: user.id, reason: "" } });
-    await tx.project.update({ where: { id: quote.projectId }, data: { stage: "dang_bao_gia" } });
+    await nangKhiCoBaoGia(tx, quote.projectId);
     await writeAudit(tx, user.id, "gui_duyet", "bao_gia", quotationId, "Gửi duyệt");
     // Thông báo chuông cho người có quyền Duyệt — click mở trang xem PDF.
     const ids = await approverIds(tx);
@@ -813,6 +823,7 @@ export async function copyQuotation(user: User, quotationId: string, versionId: 
         })),
       });
     }
+    await nangKhiCoBaoGia(tx, project.id);
     await writeAudit(tx, user.id, "sao_chep", "bao_gia", quotation.id, `Sao chép từ phiên bản ${source.number}`);
     return { id: quotation.id };
   });
@@ -970,7 +981,8 @@ export async function recordResponse(
       },
     });
     if (input.status === "chap_thuan") {
-      await tx.project.update({ where: { id: (await tx.quotation.findUniqueOrThrow({ where: { id: quotationId } })).projectId }, data: { stage: "da_chot" } });
+      // Khách chốt báo giá vẫn đang báo giá cho đến khi lập hợp đồng.
+      await nangKhiCoBaoGia(tx, (await tx.quotation.findUniqueOrThrow({ where: { id: quotationId } })).projectId);
     }
     await writeAudit(tx, user.id, "phan_hoi", "bao_gia", quotationId, `Ghi phản hồi ${input.status} ngày ${input.occurredOn}`);
   });

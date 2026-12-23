@@ -22,13 +22,23 @@ import { callApi } from "@/shared/client/api";
 import { cn } from "@/shared/lib/cn";
 import { formatCount, formatVnd } from "@/shared/lib/money";
 import { type NhomChiPhi, type SoTongQuan } from "@/modules/projects/overview-figures";
-import type { ThuChiTongQuan } from "@/modules/projects/overview";
+import type { NguonTongQuan, ThuChiTongQuan, XemTongQuan } from "@/modules/projects/overview";
 
 type Bang = SoTongQuan & {
   nhomChiPhi: NhomChiPhi[];
   khoanChung: { name: string; rateBps: number }[];
   hienChiPhiChung: boolean;
   thuChi: ThuChiTongQuan;
+  nguonMacDinh: NguonTongQuan;
+  nguonHopDong: "hop_dong" | "hang_muc";
+  hopDongDaKy: boolean;
+  theoNguon: {
+    hop_dong: XemTongQuan;
+    quyet_toan: XemTongQuan | null;
+  };
+  hopDongSauThue: number | null;
+  hopDongMa: string | null;
+  quyetToanSauThue: number | null;
 };
 
 type HoSo = {
@@ -61,6 +71,76 @@ function mauLoi(value: number | null) {
 function soHien(value: number | null, thieu?: string | null) {
   if (value === null) return thieu || "—";
   return formatVnd(value);
+}
+
+/** Hai tab chọn cơ sở xem Tổng quan: hợp đồng, hoặc quyết toán đã chốt. */
+function TabNguonGiaTri({
+  hopDong,
+  hopDongMa,
+  hopDongDaKy,
+  quyetToan,
+  dangXem,
+  onChon,
+}: {
+  hopDong: number | null;
+  hopDongMa: string | null;
+  hopDongDaKy: boolean;
+  quyetToan: number | null;
+  dangXem: NguonTongQuan;
+  onChon: (nguon: NguonTongQuan) => void;
+}) {
+  const chenh = hopDong != null && quyetToan != null ? quyetToan - hopDong : null;
+  const nhanHopDong = hopDongDaKy
+    ? `Hợp đồng đã ký${hopDongMa ? ` · ${hopDongMa}` : ""}`
+    : "Hợp đồng";
+  return (
+    <div className="mb-3">
+      <div className="grid gap-2 sm:grid-cols-2" role="tablist" aria-label="Cơ sở giá trị tổng quan">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={dangXem === "hop_dong"}
+          className={cn(
+            "rounded-2xl border px-4 py-3 text-left shadow-[var(--shadow-card)]",
+            dangXem === "hop_dong" ? "border-primary bg-primary/5" : "border-line bg-white hover:border-primary/40",
+          )}
+          onClick={() => onChon("hop_dong")}
+        >
+          <p className="text-xs text-muted">{nhanHopDong}</p>
+          <p className="mt-0.5 text-sm font-semibold tabular-nums text-ink">
+            {hopDong == null ? "Chưa ký" : formatVnd(hopDong)}
+          </p>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={dangXem === "quyet_toan"}
+          disabled={quyetToan == null}
+          className={cn(
+            "rounded-2xl border px-4 py-3 text-left shadow-[var(--shadow-card)]",
+            quyetToan == null
+              ? "cursor-not-allowed border-line bg-white opacity-70"
+              : dangXem === "quyet_toan"
+                ? "border-primary bg-primary/5"
+                : "border-line bg-white hover:border-primary/40",
+          )}
+          onClick={() => onChon("quyet_toan")}
+        >
+          <p className="text-xs text-muted">Quyết toán đã chốt</p>
+          <p className="mt-0.5 text-sm font-semibold tabular-nums text-ink">{quyetToan == null ? "Chưa chốt" : formatVnd(quyetToan)}</p>
+        </button>
+      </div>
+      {chenh != null ? (
+        <p className="mt-2 text-xs text-muted">
+          Chênh lệch quyết toán so với hợp đồng:{" "}
+          <span className={cn("font-semibold tabular-nums", mauLoi(chenh))}>
+            {chenh > 0 ? "+" : ""}
+            {formatVnd(chenh)}
+          </span>
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 function DauPhepTinh({ kyHieu }: { kyHieu: string }) {
@@ -188,16 +268,37 @@ function Dong({
 
 export function ProjectFinanceOverview({ project }: { project: HoSo }) {
   const [tai, setTai] = useState<{ id: string; bang: Bang | null; loi: string } | null>(null);
+  const [nguonChon, setNguonChon] = useState<NguonTongQuan | null>(null);
   const khop = tai?.id === project.id ? tai : null;
   const bang = khop?.bang ?? null;
   const loi = khop?.loi ?? "";
+  const dangXem = bang
+    ? nguonChon === "quyet_toan" && bang.theoNguon.quyet_toan
+      ? "quyet_toan"
+      : nguonChon ?? bang.nguonMacDinh
+    : "hop_dong";
+  const xem = bang ? (dangXem === "quyet_toan" && bang.theoNguon.quyet_toan ? bang.theoNguon.quyet_toan : bang.theoNguon.hop_dong) : null;
+  const theoQuyetToan = dangXem === "quyet_toan";
+  const theoHopDong = !theoQuyetToan && bang?.nguonHopDong === "hop_dong";
+  const tenGiaTri = theoQuyetToan ? "Giá trị quyết toán" : theoHopDong ? "Giá trị hợp đồng" : "Giá trị hạng mục";
+  const nguonGiaTri = theoQuyetToan
+    ? "Theo bảng quyết toán đã chốt"
+    : theoHopDong
+      ? bang?.hopDongDaKy
+        ? "Theo hợp đồng đã ký"
+        : "Theo hợp đồng"
+      : "Hạng mục đang ghi trên công trình";
 
   useEffect(() => {
     const huy = new AbortController();
     const id = project.id;
+    setNguonChon(null);
     callApi<Bang>(`/api/cong-trinh/${id}/tong-quan`, { signal: huy.signal })
       .then((data) => {
-        if (!huy.signal.aborted) setTai({ id, bang: data, loi: "" });
+        if (!huy.signal.aborted) {
+          setTai({ id, bang: data, loi: "" });
+          setNguonChon(data.nguonMacDinh);
+        }
       })
       .catch((error: unknown) => {
         if (huy.signal.aborted) return;
@@ -227,48 +328,60 @@ export function ProjectFinanceOverview({ project }: { project: HoSo }) {
         </div>
       ) : null}
 
-      {bang ? (
+      {bang && xem ? (
         <>
+          <TabNguonGiaTri
+            hopDong={bang.hopDongSauThue}
+            hopDongMa={bang.hopDongMa}
+            hopDongDaKy={bang.hopDongDaKy}
+            quyetToan={bang.quyetToanSauThue}
+            dangXem={dangXem}
+            onChon={setNguonChon}
+          />
           {/* Doanh thu và chi phí: trước thuế + VAT = sau thuế */}
           <div className="grid gap-3 lg:grid-cols-2">
             <TheTongThue
               nhom="Doanh thu"
-              tieuDe="Giá trị hợp đồng"
+              tieuDe={tenGiaTri}
               icon={Banknote}
               nen="var(--gradient-brand)"
               bong="0 20px 44px rgba(6, 122, 158, 0.28)"
               mauKetQua="text-primary"
-              nhanPhu={`${formatCount(bang.soHangMuc)} hạng mục công trình`}
+              nhanPhu={nguonGiaTri}
               dong={[
                 {
-                  nhan: "Giá trị HĐ trước thuế",
-                  value: bang.truocThue,
-                  thieu: bang.soHangMuc === 0 ? "Chưa có hạng mục" : "—",
+                  nhan: `${tenGiaTri} trước thuế`,
+                  value: xem.truocThue,
+                  thieu: xem.truocThue === null ? "Chưa có giá trị" : "—",
                 },
                 {
                   kyHieu: "+",
-                  nhan: bang.vatDauRaNguon === "hoa_don"
-                    ? `Thuế VAT đầu ra (1) · theo hóa đơn (${formatCount(bang.soHoaDonDauRa)})`
-                    : "Thuế VAT đầu ra (1) · theo hạng mục",
-                  value: bang.vatDauRa,
-                  thieu: bang.thieuSauThue ?? "—",
-                  chip: bang.vatDauRaNguon === "hoa_don"
+                  nhan: xem.vatDauRaNguon === "hoa_don"
+                    ? `Thuế VAT đầu ra (1) · theo hóa đơn (${formatCount(xem.soHoaDonDauRa)})`
+                    : `Thuế VAT đầu ra (1) · theo ${theoQuyetToan ? "quyết toán" : theoHopDong ? "hợp đồng" : "hạng mục"}`,
+                  value: xem.vatDauRa,
+                  thieu: xem.thieuSauThue ?? "—",
+                  chip: xem.vatDauRaNguon === "hoa_don"
                     ? undefined
-                    : bang.vatPercent !== null
-                      ? `${bang.vatPercent}%`
+                    : xem.vatPercent !== null
+                      ? `${xem.vatPercent}%`
                       : undefined,
                 },
               ]}
-              sau={{ nhan: "Giá trị HĐ sau thuế", value: bang.sauThue, thieu: bang.thieuSauThue ?? "—" }}
+              sau={{
+                nhan: `${tenGiaTri} sau thuế`,
+                value: xem.sauThue,
+                thieu: xem.thieuSauThue ?? "—",
+              }}
               ghiChu={
-                bang.vatDauRaNguon === "hoa_don"
-                  ? bang.vatDauRaCamKet !== null && bang.vatDauRa !== bang.vatDauRaCamKet
-                    ? `VAT theo sổ hóa đơn. Cam kết hạng mục: ${formatVnd(bang.vatDauRaCamKet)}.`
+                xem.vatDauRaNguon === "hoa_don"
+                  ? xem.vatDauRaCamKet !== null && xem.vatDauRa !== xem.vatDauRaCamKet
+                    ? `VAT theo sổ hóa đơn. Cam kết ${theoQuyetToan ? "quyết toán" : theoHopDong ? "hợp đồng" : "hạng mục"}: ${formatVnd(xem.vatDauRaCamKet)}.`
                     : "VAT đầu ra lấy từ sổ hóa đơn công trình."
-                  : bang.sauThue === null && bang.thieuSauThue === "Chưa nhập thuế"
+                  : xem.sauThue === null && xem.thieuSauThue === "Chưa nhập thuế"
                     ? "Cần nhập thuế GTGT trên hồ sơ công trình, hoặc thêm hóa đơn đầu ra."
-                    : bang.soHoaDonDauRa === 0
-                      ? "Chưa có hóa đơn đầu ra — đang dùng VAT theo % hạng mục."
+                    : xem.soHoaDonDauRa === 0
+                      ? `Chưa có hóa đơn đầu ra — đang dùng VAT theo % ${theoQuyetToan ? "quyết toán" : theoHopDong ? "hợp đồng" : "hạng mục"}.`
                       : null
               }
             />
@@ -281,25 +394,25 @@ export function ProjectFinanceOverview({ project }: { project: HoSo }) {
               mauKetQua="text-[#c2410c]"
               nhanPhu="Đơn hàng · gia công · vận chuyển · chi phí chung"
               dong={[
-                { nhan: "Tổng chi phí trước thuế", value: bang.cpTruocThue, thieu: bang.thieuChiPhi ?? "—" },
+                { nhan: "Tổng chi phí trước thuế", value: xem.cpTruocThue, thieu: xem.thieuChiPhi ?? "—" },
                 {
                   kyHieu: "+",
-                  nhan: bang.vatDauVaoNguon === "hoa_don"
-                    ? `VAT đầu vào (2) · theo hóa đơn (${formatCount(bang.soHoaDonDauVao)})`
+                  nhan: xem.vatDauVaoNguon === "hoa_don"
+                    ? `VAT đầu vào (2) · theo hóa đơn (${formatCount(xem.soHoaDonDauVao)})`
                     : "VAT đầu vào (2) · theo đơn/HĐ",
-                  value: bang.vatDauVao,
+                  value: xem.vatDauVao,
                   thieu: "—",
                 },
               ]}
-              sau={{ nhan: "Tổng chi phí sau thuế", value: bang.cpSauThue, thieu: bang.thieuChiPhi ?? "—" }}
+              sau={{ nhan: "Tổng chi phí sau thuế", value: xem.cpSauThue, thieu: xem.thieuChiPhi ?? "—" }}
               ghiChu={
-                bang.cpSauThue === null
-                  ? bang.thieuChiPhi
-                  : bang.vatDauVaoNguon === "hoa_don"
-                    ? bang.vatDauVao !== bang.vatDauVaoCamKet
-                      ? `VAT theo sổ hóa đơn. Cam kết đơn/HĐ: ${formatVnd(bang.vatDauVaoCamKet)}.`
+                xem.cpSauThue === null
+                  ? xem.thieuChiPhi
+                  : xem.vatDauVaoNguon === "hoa_don"
+                    ? xem.vatDauVao !== xem.vatDauVaoCamKet
+                      ? `VAT theo sổ hóa đơn. Cam kết đơn/HĐ: ${formatVnd(xem.vatDauVaoCamKet)}.`
                       : "VAT đầu vào lấy từ sổ hóa đơn công trình."
-                    : bang.soHoaDonDauVao === 0
+                    : xem.soHoaDonDauVao === 0
                       ? "Chưa có hóa đơn đầu vào — đang dùng VAT trên đơn mua / gia công / vận chuyển."
                       : null
               }
@@ -314,17 +427,17 @@ export function ProjectFinanceOverview({ project }: { project: HoSo }) {
               nen="linear-gradient(118deg, #03261d 0%, #046c4e 38%, #10a874 70%, #8ee6bd 100%)"
               bong="0 20px 44px rgba(4, 120, 87, 0.25)"
               mauKetQua="text-success"
-              mauSo={mauLoi(bang.loiNhuanTruocThue)}
+              mauSo={mauLoi(xem.loiNhuanTruocThue)}
               nhanPhu="Trước VAT phải nộp và thuế TNDN"
               dong={[
                 {
-                  nhan: "Giá trị HĐ trước thuế",
-                  value: bang.truocThue,
-                  thieu: bang.soHangMuc === 0 ? "Chưa có hạng mục" : "—",
+                  nhan: `${tenGiaTri} trước thuế`,
+                  value: xem.truocThue,
+                  thieu: xem.truocThue === null ? "Chưa có giá trị" : "—",
                 },
-                { kyHieu: "−", nhan: "Tổng chi phí trước thuế", value: bang.cpTruocThue, thieu: bang.thieuChiPhi ?? "—" },
+                { kyHieu: "−", nhan: "Tổng chi phí trước thuế", value: xem.cpTruocThue, thieu: xem.thieuChiPhi ?? "—" },
               ]}
-              sau={{ nhan: "Lợi nhuận trước thuế (A)", value: bang.loiNhuanTruocThue, thieu: bang.thieuLoiNhuan ?? "—" }}
+              sau={{ nhan: "Lợi nhuận trước thuế (A)", value: xem.loiNhuanTruocThue, thieu: xem.thieuLoiNhuan ?? "—" }}
             />
             <TheTongThue
               nhom="Lợi nhuận sau thuế"
@@ -333,20 +446,20 @@ export function ProjectFinanceOverview({ project }: { project: HoSo }) {
               nen="linear-gradient(118deg, #1e0b4b 0%, #4c1d95 38%, #7c4ddb 70%, #c9b6fb 100%)"
               bong="0 20px 44px rgba(91, 33, 182, 0.25)"
               mauKetQua="text-[#5b21b6]"
-              mauSo={mauLoi(bang.loiNhuanRong)}
+              mauSo={mauLoi(xem.loiNhuanRong)}
               nhanPhu="Sau VAT phải nộp và thuế TNDN"
               dong={[
-                { nhan: "Lợi nhuận trước thuế (A)", value: bang.loiNhuanTruocThue, thieu: bang.thieuLoiNhuan ?? "—" },
-                { kyHieu: "−", nhan: "VAT phải nộp (B)", value: bang.vatPhaiNop, thieu: bang.thieuSauThue ?? "—" },
+                { nhan: "Lợi nhuận trước thuế (A)", value: xem.loiNhuanTruocThue, thieu: xem.thieuLoiNhuan ?? "—" },
+                { kyHieu: "−", nhan: "VAT phải nộp (B)", value: xem.vatPhaiNop, thieu: xem.thieuSauThue ?? "—" },
                 {
                   kyHieu: "−",
                   nhan: "Thuế TNDN",
-                  value: bang.thueTndn,
-                  thieu: bang.thieuThueTndn ?? "—",
-                  chip: bang.thueTndnBps !== null ? hienTyLe(bang.thueTndnBps) : undefined,
+                  value: xem.thueTndn,
+                  thieu: xem.thieuThueTndn ?? "—",
+                  chip: xem.thueTndnBps !== null ? hienTyLe(xem.thueTndnBps) : undefined,
                 },
               ]}
-              sau={{ nhan: "Lợi nhuận ròng", value: bang.loiNhuanRong, thieu: bang.thieuLoiNhuanRong ?? "—" }}
+              sau={{ nhan: "Lợi nhuận ròng", value: xem.loiNhuanRong, thieu: xem.thieuLoiNhuanRong ?? "—" }}
             />
           </div>
 
@@ -368,27 +481,29 @@ export function ProjectFinanceOverview({ project }: { project: HoSo }) {
                   </span>
                   <div>
                     <h4 className="text-sm font-semibold text-ink">Thu từ khách</h4>
-                    <p className="text-[11px] text-muted">Hạng mục sau thuế · đợt thanh toán HĐ</p>
+                    <p className="text-[11px] text-muted">
+                      {theoQuyetToan ? "Quyết toán sau thuế" : theoHopDong ? "Hợp đồng sau thuế" : "Hạng mục sau thuế"} · đợt thanh toán
+                    </p>
                   </div>
                 </div>
                 <div className="space-y-3 px-4 py-4">
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="text-sm text-muted">Dự kiến thu</span>
                     <span className="text-sm font-semibold tabular-nums text-ink">
-                      {bang.thuChi.thuDuKien === null ? "—" : formatVnd(bang.thuChi.thuDuKien)}
+                      {xem.thuChi.thuDuKien === null ? "—" : formatVnd(xem.thuChi.thuDuKien)}
                     </span>
                   </div>
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="text-sm text-muted">Đã thu</span>
-                    <span className="text-sm font-semibold tabular-nums text-success">{formatVnd(bang.thuChi.thuThucTe)}</span>
+                    <span className="text-sm font-semibold tabular-nums text-success">{formatVnd(xem.thuChi.thuThucTe)}</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-soft ring-1 ring-line/50">
                     <div
                       className="h-full rounded-full bg-primary transition-[width]"
                       style={{
                         width: `${
-                          bang.thuChi.thuDuKien && bang.thuChi.thuDuKien > 0
-                            ? Math.min(100, Math.round((bang.thuChi.thuThucTe / bang.thuChi.thuDuKien) * 100))
+                          xem.thuChi.thuDuKien && xem.thuChi.thuDuKien > 0
+                            ? Math.min(100, Math.round((xem.thuChi.thuThucTe / xem.thuChi.thuDuKien) * 100))
                             : 0
                         }%`,
                       }}
@@ -397,7 +512,7 @@ export function ProjectFinanceOverview({ project }: { project: HoSo }) {
                   <div className="flex items-baseline justify-between gap-3 border-t border-line pt-3">
                     <span className="text-sm font-medium text-ink">Còn phải thu</span>
                     <span className="text-base font-semibold tabular-nums text-primary">
-                      {bang.thuChi.thuConLai === null ? "—" : formatVnd(bang.thuChi.thuConLai)}
+                      {xem.thuChi.thuConLai === null ? "—" : formatVnd(xem.thuChi.thuConLai)}
                     </span>
                   </div>
                 </div>
@@ -417,31 +532,31 @@ export function ProjectFinanceOverview({ project }: { project: HoSo }) {
                 <div className="space-y-3 px-4 py-4">
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="text-sm text-muted">Cam kết chi</span>
-                    <span className="text-sm font-semibold tabular-nums text-ink">{formatVnd(bang.thuChi.chiCamKet)}</span>
+                    <span className="text-sm font-semibold tabular-nums text-ink">{formatVnd(xem.thuChi.chiCamKet)}</span>
                   </div>
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="text-sm text-muted">Đã chi</span>
-                    <span className="text-sm font-semibold tabular-nums text-[#c2410c]">{formatVnd(bang.thuChi.chiThucTe)}</span>
+                    <span className="text-sm font-semibold tabular-nums text-[#c2410c]">{formatVnd(xem.thuChi.chiThucTe)}</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-soft ring-1 ring-line/50">
                     <div
                       className="h-full rounded-full bg-[#ea580c] transition-[width]"
                       style={{
                         width: `${
-                          bang.thuChi.chiCamKet > 0
-                            ? Math.min(100, Math.round((bang.thuChi.chiThucTe / bang.thuChi.chiCamKet) * 100))
+                          xem.thuChi.chiCamKet > 0
+                            ? Math.min(100, Math.round((xem.thuChi.chiThucTe / xem.thuChi.chiCamKet) * 100))
                             : 0
                         }%`,
                       }}
                     />
                   </div>
                   <p className="text-[11px] leading-4 text-muted">
-                    Đã chi: đơn {formatVnd(bang.thuChi.chiThucTeDonHang)} · GC {formatVnd(bang.thuChi.chiThucTeGiaCong)} · VC{" "}
-                    {formatVnd(bang.thuChi.chiThucTeVanChuyen)}
+                    Đã chi: đơn {formatVnd(xem.thuChi.chiThucTeDonHang)} · GC {formatVnd(xem.thuChi.chiThucTeGiaCong)} · VC{" "}
+                    {formatVnd(xem.thuChi.chiThucTeVanChuyen)}
                   </p>
                   <div className="flex items-baseline justify-between gap-3 border-t border-line pt-3">
                     <span className="text-sm font-medium text-ink">Còn phải chi</span>
-                    <span className="text-base font-semibold tabular-nums text-[#c2410c]">{formatVnd(bang.thuChi.chiConLai)}</span>
+                    <span className="text-base font-semibold tabular-nums text-[#c2410c]">{formatVnd(xem.thuChi.chiConLai)}</span>
                   </div>
                 </div>
               </article>
@@ -457,37 +572,39 @@ export function ProjectFinanceOverview({ project }: { project: HoSo }) {
                 </span>
                 <div>
                   <h3 className="text-base font-semibold">Nguồn giá trị</h3>
-                  <p className="text-xs text-muted">Hạng mục đang ghi trên công trình</p>
+                  <p className="text-xs text-muted">
+                    {nguonGiaTri}
+                  </p>
                 </div>
               </div>
               <dl className="mt-4">
-                <Dong nhan="Số hạng mục" giaTri={formatCount(bang.soHangMuc)} icon={Calculator} />
+                <Dong nhan="Số hạng mục" giaTri={formatCount(xem.soHangMuc)} icon={Calculator} />
                 <Dong
                   nhan="Thành tiền trước thuế"
-                  giaTri={bang.truocThue === null ? "Chưa có hạng mục" : formatVnd(bang.truocThue)}
+                  giaTri={xem.truocThue === null ? "Chưa có giá trị" : formatVnd(xem.truocThue)}
                   icon={Banknote}
                 />
                 <Dong
                   nhan={
-                    bang.vatDauRaNguon === "hoa_don"
-                      ? `VAT đầu ra (1) · hóa đơn (${formatCount(bang.soHoaDonDauRa)})`
-                      : bang.vatPercent === null
+                    xem.vatDauRaNguon === "hoa_don"
+                      ? `VAT đầu ra (1) · hóa đơn (${formatCount(xem.soHoaDonDauRa)})`
+                      : xem.vatPercent === null
                         ? "VAT đầu ra (1) · cam kết"
-                        : `VAT đầu ra (1) · cam kết ${bang.vatPercent}%`
+                        : `VAT đầu ra (1) · cam kết ${xem.vatPercent}%`
                   }
-                  giaTri={bang.vatDauRa === null ? bang.thieuSauThue ?? "—" : formatVnd(bang.vatDauRa)}
+                  giaTri={xem.vatDauRa === null ? xem.thieuSauThue ?? "—" : formatVnd(xem.vatDauRa)}
                   icon={Percent}
                 />
-                {bang.vatDauRaNguon === "hoa_don" && bang.vatDauRaCamKet !== null ? (
+                {xem.vatDauRaNguon === "hoa_don" && xem.vatDauRaCamKet !== null ? (
                   <Dong
-                    nhan="VAT đầu ra cam kết (hạng mục)"
-                    giaTri={formatVnd(bang.vatDauRaCamKet)}
+                    nhan="VAT đầu ra cam kết"
+                    giaTri={formatVnd(xem.vatDauRaCamKet)}
                     icon={Calculator}
                   />
                 ) : null}
                 <Dong
                   nhan="Sau thuế"
-                  giaTri={bang.sauThue === null ? bang.thieuSauThue ?? "—" : formatVnd(bang.sauThue)}
+                  giaTri={xem.sauThue === null ? xem.thieuSauThue ?? "—" : formatVnd(xem.sauThue)}
                   dam
                   icon={Receipt}
                 />
@@ -502,7 +619,7 @@ export function ProjectFinanceOverview({ project }: { project: HoSo }) {
                 <div>
                   <h3 className="text-base font-semibold">Nguồn chi phí</h3>
                   <p className="text-xs text-muted">
-                    {bang.vatDauVaoNguon === "hoa_don"
+                    {xem.vatDauVaoNguon === "hoa_don"
                       ? "Trước thuế theo đơn/HĐ · VAT đầu vào theo hóa đơn"
                       : "Trước thuế + VAT đầu vào theo đơn/HĐ · chi phí chung không VAT"}
                   </p>
@@ -516,53 +633,53 @@ export function ProjectFinanceOverview({ project }: { project: HoSo }) {
                         ? `Chi phí chung · ${bang.khoanChung.map((k) => `${k.name} ${hienTyLe(k.rateBps)}`).join(", ")}`
                         : "Chi phí chung"
                     }
-                    giaTri={bang.chiPhiChung === null ? "—" : formatVnd(bang.chiPhiChung)}
+                    giaTri={xem.chiPhiChung === null ? "—" : formatVnd(xem.chiPhiChung)}
                     icon={Percent}
                   />
                 ) : null}
                 <Dong
                   nhan="Đơn hàng (trước thuế)"
-                  giaTri={formatVnd(bang.tienDonHangTruocThue)}
+                  giaTri={formatVnd(xem.tienDonHangTruocThue)}
                   icon={Package}
                 />
-                <Dong nhan="VAT đơn hàng" giaTri={formatVnd(bang.vatDonHang)} icon={Receipt} />
+                <Dong nhan="VAT đơn hàng" giaTri={formatVnd(xem.vatDonHang)} icon={Receipt} />
                 <Dong
                   nhan="Gia công (trước thuế)"
-                  giaTri={formatVnd(bang.tienGiaCongTruocThue)}
+                  giaTri={formatVnd(xem.tienGiaCongTruocThue)}
                   icon={Building2}
                 />
-                <Dong nhan="VAT gia công" giaTri={formatVnd(bang.vatGiaCong)} icon={Receipt} />
+                <Dong nhan="VAT gia công" giaTri={formatVnd(xem.vatGiaCong)} icon={Receipt} />
                 <Dong
                   nhan="Vận chuyển"
-                  giaTri={formatVnd(bang.tienVanChuyenTruocThue)}
+                  giaTri={formatVnd(xem.tienVanChuyenTruocThue)}
                   icon={Truck}
                 />
-                <Dong nhan="Chi phí công trình" giaTri={formatVnd(bang.tienCongTrinh)} icon={Wallet} />
+                <Dong nhan="Chi phí công trình" giaTri={formatVnd(xem.tienCongTrinh)} icon={Wallet} />
                 <Dong
                   nhan="Σ CP trước thuế"
-                  giaTri={bang.cpTruocThue === null ? bang.thieuChiPhi ?? "—" : formatVnd(bang.cpTruocThue)}
+                  giaTri={xem.cpTruocThue === null ? xem.thieuChiPhi ?? "—" : formatVnd(xem.cpTruocThue)}
                   dam
                   icon={Calculator}
                 />
                 <Dong
                   nhan={
-                    bang.vatDauVaoNguon === "hoa_don"
-                      ? `VAT đầu vào (2) · hóa đơn (${formatCount(bang.soHoaDonDauVao)})`
+                    xem.vatDauVaoNguon === "hoa_don"
+                      ? `VAT đầu vào (2) · hóa đơn (${formatCount(xem.soHoaDonDauVao)})`
                       : "VAT đầu vào (2) · cam kết đơn/HĐ"
                   }
-                  giaTri={formatVnd(bang.vatDauVao)}
+                  giaTri={formatVnd(xem.vatDauVao)}
                   icon={ArrowDownLeft}
                 />
-                {bang.vatDauVaoNguon === "hoa_don" ? (
+                {xem.vatDauVaoNguon === "hoa_don" ? (
                   <Dong
                     nhan="VAT đầu vào cam kết (đơn/HĐ)"
-                    giaTri={formatVnd(bang.vatDauVaoCamKet)}
+                    giaTri={formatVnd(xem.vatDauVaoCamKet)}
                     icon={Calculator}
                   />
                 ) : null}
                 <Dong
                   nhan="Σ CP sau thuế"
-                  giaTri={bang.cpSauThue === null ? bang.thieuChiPhi ?? "—" : formatVnd(bang.cpSauThue)}
+                  giaTri={xem.cpSauThue === null ? xem.thieuChiPhi ?? "—" : formatVnd(xem.cpSauThue)}
                   dam
                   icon={Scale}
                 />
@@ -587,24 +704,24 @@ export function ProjectFinanceOverview({ project }: { project: HoSo }) {
             </span>
             {[
               {
-                nhan: bang.vatDauRaNguon === "hoa_don"
+                nhan: xem.vatDauRaNguon === "hoa_don"
                   ? `VAT đầu ra (1) · hóa đơn`
-                  : bang.vatPercent === null
+                  : xem.vatPercent === null
                     ? "VAT đầu ra (1) · cam kết"
-                    : `VAT đầu ra (1) · cam kết ${bang.vatPercent}%`,
-                value: bang.vatDauRa,
-                thieu: bang.thieuSauThue,
+                    : `VAT đầu ra (1) · cam kết ${xem.vatPercent}%`,
+                value: xem.vatDauRa,
+                thieu: xem.thieuSauThue,
               },
               {
-                nhan: bang.vatDauVaoNguon === "hoa_don" ? "VAT đầu vào (2) · hóa đơn" : "VAT đầu vào (2) · cam kết",
-                value: bang.vatDauVao,
+                nhan: xem.vatDauVaoNguon === "hoa_don" ? "VAT đầu vào (2) · hóa đơn" : "VAT đầu vào (2) · cam kết",
+                value: xem.vatDauVao,
                 thieu: null,
               },
-              { nhan: "VAT phải nộp (B)", value: bang.vatPhaiNop, thieu: bang.thieuSauThue },
+              { nhan: "VAT phải nộp (B)", value: xem.vatPhaiNop, thieu: xem.thieuSauThue },
               {
-                nhan: bang.thueTndnBps === null ? "Thuế TNDN" : `Thuế TNDN · ${hienTyLe(bang.thueTndnBps)}`,
-                value: bang.thueTndn,
-                thieu: bang.thieuThueTndn,
+                nhan: xem.thueTndnBps === null ? "Thuế TNDN" : `Thuế TNDN · ${hienTyLe(xem.thueTndnBps)}`,
+                value: xem.thueTndn,
+                thieu: xem.thieuThueTndn,
               },
             ].map((o) => (
               <span key={o.nhan} className="flex items-baseline gap-1.5">

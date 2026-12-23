@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { hasAnyCapability } from "@/shared/auth/types";
 import { requireUser } from "@/shared/auth/session";
 import { rethrowPage } from "@/shared/page";
-import { ContractDocumentEditor } from "@/modules/contracts/contract-document-editor";
+import { ContractDetailTabs } from "@/modules/contracts/contract-detail-tabs";
 import { getContractTemplateBundle } from "@/modules/contracts/contract-templates";
 import { getContract } from "@/modules/contracts/service";
 
@@ -33,18 +33,21 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
     return <p className="p-4 text-sm text-muted">Chưa có nội dung hợp đồng để chỉnh sửa.</p>;
   }
   const mau = await getContractTemplateBundle();
+  const mauKhach = contract.customerTemplate;
   return (
-    <ContractDocumentEditor
+    <ContractDetailTabs
       id={contract.id}
       revision={contract.revision}
       canEdit={canEdit}
-      initial={contract.content}
       name={contract.name}
       signedOn={contract.signedOn ?? ""}
-      kind={contract.kind || "thi_cong"}
+      status={contract.status}
+      content={contract.content}
       templateVars={mau.active?.vars ?? []}
       templateLines={mau.lines}
-      templateName={mau.active?.name ?? ""}
+      customerFileName={mauKhach?.fileName ?? ""}
+      customerKind={mauKhach?.kind ?? ""}
+      defaultTab={mauKhach ? "khach" : "lvd"}
     />
   );
 }

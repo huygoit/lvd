@@ -11,7 +11,9 @@ export const customerStatusLabel = {
 export const projectStageLabel = {
   dang_khao_sat: "Đang khảo sát",
   dang_bao_gia: "Đang báo giá",
-  da_chot: "Đã chốt triển khai",
+  dang_soan_hop_dong: "Đang soạn hợp đồng",
+  dang_thi_cong: "Đang thi công",
+  da_quyet_toan: "Đã quyết toán",
   khong_trien_khai: "Không triển khai",
 } as const;
 

@@ -483,6 +483,18 @@ async function ghiCacheClaude(fileHash: string, model: string, text: string) {
   }
 }
 
+/** Đổi lỗi nhà cung cấp đọc PDF thành câu tiếng Việt, không đưa nguyên văn lỗi kỹ thuật ra màn hình. */
+function thongBaoLoiDocPdf(status: number, raw?: string) {
+  const text = (raw || "").toLowerCase();
+  if (status === 401 || text.includes("invalid x-api-key") || text.includes("authentication")) {
+    return "Khóa đọc PDF chưa hợp lệ. Hãy kiểm tra cấu hình.";
+  }
+  if (text.includes("pdf") && (text.includes("not valid") || text.includes("invalid"))) {
+    return "Tệp PDF không đọc được. Hãy chọn file PDF hợp lệ.";
+  }
+  return "Không đọc được tệp PDF.";
+}
+
 export async function readOrderPdf(file: Buffer, fileHash = ""): Promise<{ order: PdfOrder; fromCache: boolean }> {
   const key = process.env.ANTHROPIC_API_KEY?.trim();
   const model = process.env.ANTHROPIC_MODEL?.trim();
@@ -525,7 +537,7 @@ export async function readOrderPdf(file: Buffer, fileHash = ""): Promise<{ order
     }),
   });
   const body = await response.json().catch(() => ({})) as { error?: { message?: string }; content?: { type?: string; text?: string }[] };
-  if (!response.ok) throw new AppError(body.error?.message || "Không đọc được tệp PDF.", 400);
+  if (!response.ok) throw new AppError(thongBaoLoiDocPdf(response.status, body.error?.message), 400);
   const text = (body.content ?? []).map((block) => block.text ?? "").join("\n");
   const order = parseOrder(text);
   await ghiCacheClaude(hash, model, text);

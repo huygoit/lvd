@@ -10,7 +10,9 @@ import { rethrowPage } from "@/shared/page";
 import { cn } from "@/shared/lib/cn";
 import { formatVnd } from "@/shared/lib/money";
 import { nhanContractStatus } from "@/shared/catalog/contract-status";
+import { contractWorkStatusLabel, type ContractWorkStatus } from "@/modules/contracts/labels";
 import { ContractPaymentsButton } from "@/modules/contracts/contract-payments-sheet";
+import { ContractTemplateButtons } from "@/modules/contracts/contract-template-buttons";
 import { listContracts } from "@/modules/contracts/service";
 import { listFabricationContracts } from "@/modules/fabrication/service";
 import { listTransportContracts } from "@/modules/transport/service";
@@ -35,6 +37,13 @@ export default function Page({ searchParams }: { searchParams: Promise<Record<st
 
 function one(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
+}
+
+function mauTrangThai(status: ContractWorkStatus) {
+  if (status === "cho_ky") return "bg-amber-50 text-amber-800";
+  if (status === "da_ky") return "bg-sky-50 text-sky-800";
+  if (status === "da_thanh_ly") return "bg-emerald-50 text-emerald-800";
+  return "bg-slate-100 text-slate-700";
 }
 
 function chuanLoai(value: string): LoaiTab {
@@ -132,24 +141,25 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
             <Table>
               <TableHeader>
                 <TableRow className="bg-soft hover:bg-soft">
-                  <TableHead className="min-w-[9rem] whitespace-nowrap">Số hợp đồng</TableHead>
                   <TableHead>Tên hợp đồng</TableHead>
                   <TableHead>Công trình</TableHead>
                   <TableHead>Khách hàng</TableHead>
                   <TableHead className="min-w-[9.5rem]">Thanh toán</TableHead>
                   <TableHead className="min-w-[8rem] whitespace-nowrap">Báo giá</TableHead>
-                  <TableHead>Ngày ký</TableHead>
+                  <TableHead className="whitespace-nowrap">Ngày ký</TableHead>
+                  <TableHead className="whitespace-nowrap">Trạng thái</TableHead>
+                  <TableHead className="min-w-[8.5rem] whitespace-nowrap">Biểu mẫu</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {thiCong.map((row) => (
                   <TableRow key={row.id}>
-                    <TableCell className="min-w-[9rem] whitespace-nowrap">
-                      <Link href={`/hop-dong/${row.id}`} className="font-semibold text-primary">
-                        {row.code}
+                    <TableCell className="whitespace-normal">
+                      <Link href={`/hop-dong/${row.id}`} className="block text-left">
+                        <span className="block font-medium text-ink">{row.name}</span>
+                        <span className="text-xs text-primary">{row.code}</span>
                       </Link>
                     </TableCell>
-                    <TableCell className="whitespace-normal font-medium">{row.name}</TableCell>
                     <TableCell className="whitespace-normal">
                       <Link
                         href={`/cong-trinh?mo=xem&ho-so=${encodeURIComponent(row.project.id)}`}
@@ -179,7 +189,18 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
                         <span className="text-muted">—</span>
                       )}
                     </TableCell>
-                    <TableCell>{row.signedOn || "—"}</TableCell>
+                    <TableCell className="whitespace-nowrap">{row.signedOn || "—"}</TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-semibold", mauTrangThai(row.status))}>
+                        {contractWorkStatusLabel[row.status] ?? row.status}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <ContractTemplateButtons
+                        contractId={row.id}
+                        customerFileName={row.customerTemplate?.fileName}
+                      />
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -194,7 +215,6 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
             <Table>
               <TableHeader>
                 <TableRow className="bg-soft hover:bg-soft">
-                  <TableHead className="min-w-[9rem] whitespace-nowrap">Số hợp đồng</TableHead>
                   <TableHead>Tên hợp đồng</TableHead>
                   <TableHead>Công trình</TableHead>
                   <TableHead>Xưởng gia công</TableHead>
@@ -206,10 +226,10 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
               <TableBody>
                 {giaCong.map((row) => (
                   <TableRow key={row.id}>
-                    <TableCell className="min-w-[9rem] whitespace-nowrap font-semibold tabular-nums text-ink">
-                      {row.code}
+                    <TableCell className="whitespace-normal">
+                      <span className="block font-medium text-ink">{row.name}</span>
+                      <span className="text-xs text-primary">{row.code}</span>
                     </TableCell>
-                    <TableCell className="whitespace-normal font-medium">{row.name}</TableCell>
                     <TableCell className="whitespace-normal">
                       <Link
                         href={`/cong-trinh?mo=xem&ho-so=${encodeURIComponent(row.project.id)}`}
@@ -236,7 +256,6 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
             <Table>
               <TableHeader>
                 <TableRow className="bg-soft hover:bg-soft">
-                  <TableHead className="min-w-[9rem] whitespace-nowrap">Số hợp đồng</TableHead>
                   <TableHead>Tên hợp đồng</TableHead>
                   <TableHead>Công trình</TableHead>
                   <TableHead>Đơn vị vận tải</TableHead>
@@ -248,10 +267,10 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
               <TableBody>
                 {vanChuyen.map((row) => (
                   <TableRow key={row.id}>
-                    <TableCell className="min-w-[9rem] whitespace-nowrap font-semibold tabular-nums text-ink">
-                      {row.code}
+                    <TableCell className="whitespace-normal">
+                      <span className="block font-medium text-ink">{row.name}</span>
+                      <span className="text-xs text-primary">{row.code}</span>
                     </TableCell>
-                    <TableCell className="whitespace-normal font-medium">{row.name}</TableCell>
                     <TableCell className="whitespace-normal">
                       <Link
                         href={`/cong-trinh?mo=xem&ho-so=${encodeURIComponent(row.project.id)}`}

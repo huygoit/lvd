@@ -626,6 +626,9 @@ export function ProjectOrders({
   // Cờ chỉnh sửa chưa lưu và cờ xác nhận đóng.
   const [dirty, setDirty] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
+  // Đơn vừa tạo trong phiên này, chưa bấm Lưu đơn. Thoát không lưu thì xóa nháp.
+  const [donMoiId, setDonMoiId] = useState<string | null>(null);
+  const donMoiRef = useRef<string | null>(null);
   // VAT chung ở footer. Đổi giá trị này sẽ đẩy xuống tất cả dòng.
   const [vatChung, setVatChung] = useState("0");
   const henTat = useRef<number | null>(null);
@@ -706,6 +709,7 @@ export function ProjectOrders({
         updated.lines.map(toLine),
         ((updated.surcharges ?? []) as unknown as RawSurcharge[]).map(toSurcharge),
       );
+      if (donMoiRef.current === updated.id) setDirty(true);
       bao("Đã xác nhận VAT cho đơn hàng");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Không xác nhận được VAT.");
@@ -768,6 +772,8 @@ export function ProjectOrders({
         body: JSON.stringify({ kind }),
       });
       await load();
+      donMoiRef.current = order.id;
+      setDonMoiId(order.id);
       moDon(order, [dongTrong(kind, "8")], []);
       setDirty(true);
     } catch (caught) {
@@ -806,7 +812,10 @@ export function ProjectOrders({
             opened = true;
             const rawPhu = (event.order.surcharges ?? []) as unknown as RawSurcharge[];
             await load();
+            donMoiRef.current = event.order.id;
+            setDonMoiId(event.order.id);
             moDonHoacHoiVat(event.order, event.order.lines, rawPhu);
+            setDirty(true);
           }
         }
       }
@@ -868,6 +877,8 @@ export function ProjectOrders({
         body: JSON.stringify(payload),
       });
       await load();
+      donMoiRef.current = null;
+      setDonMoiId(null);
       setCurrent(null);
       setDirty(false);
       baoThanhCong();
@@ -885,6 +896,7 @@ export function ProjectOrders({
     try {
       await callApi(`/api/cong-trinh/${projectId}/don-hang/${id}`, { method: "DELETE" });
       if (current?.id === id) setCurrent(null);
+      if (donMoiRef.current === id) danhDauDonMoi(null);
       setPendingDelete(null);
       await load();
     } catch (caught) {
@@ -961,9 +973,33 @@ export function ProjectOrders({
     setDirty(true);
   }
 
-  // Yêu cầu đóng sheet. Có thay đổi chưa lưu thì mở hộp xác nhận, không thì đóng luôn.
+  function danhDauDonMoi(id: string | null) {
+    donMoiRef.current = id;
+    setDonMoiId(id);
+  }
+
+  // Đơn mới chưa lưu: xóa nháp vừa tạo. Đơn cũ: chỉ bỏ thay đổi trên form.
+  async function thoatKhongLuu() {
+    const don = current;
+    const xoaNhap = Boolean(don && donMoiRef.current === don.id && don.status !== "da_luu");
+    setConfirmClose(false);
+    setDirty(false);
+    setCurrent(null);
+    danhDauDonMoi(null);
+    if (!xoaNhap || !don) return;
+    try {
+      await callApi(`/api/cong-trinh/${projectId}/don-hang/${don.id}`, { method: "DELETE" });
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Không bỏ được đơn chưa lưu.");
+      await load();
+    }
+  }
+
+  // Yêu cầu đóng sheet. Đơn mới hoặc đang sửa chưa lưu thì hỏi trước.
   function yeuCauDong() {
-    if (dirty) {
+    const nhapMoi = Boolean(current && donMoiRef.current === current.id && current.status !== "da_luu");
+    if (dirty || nhapMoi) {
       setConfirmClose(true);
       return;
     }
@@ -1368,8 +1404,8 @@ export function ProjectOrders({
       {error && !current ? <p className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">{error}</p> : null}
       <div className="grid gap-3">
         {!orders ? <p className="rounded-2xl border border-line bg-white px-4 py-8 text-sm text-muted">Đang tải đơn hàng...</p> : null}
-        {orders && orders.length === 0 ? <p className="rounded-2xl border border-dashed border-line bg-soft px-4 py-12 text-center text-sm text-muted">Chưa có đơn hàng.</p> : null}
-        {orders?.map((order) => {
+        {orders && orders.filter((order) => !(current?.id === donMoiId && order.id === donMoiId && order.status !== "da_luu")).length === 0 ? <p className="rounded-2xl border border-dashed border-line bg-soft px-4 py-12 text-center text-sm text-muted">Chưa có đơn hàng.</p> : null}
+        {orders?.filter((order) => !(current?.id === donMoiId && order.id === donMoiId && order.status !== "da_luu")).map((order) => {
           const item = kindMeta[order.kind];
           const Icon = item.icon;
           const duocGiao = order.status === "da_luu" && order.canShip;
@@ -1377,11 +1413,14 @@ export function ProjectOrders({
             <div key={order.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-white px-4 py-3 sm:flex-nowrap">
               <button
                 type="button"
-                onClick={() => moDonHoacHoiVat(
-                  order,
-                  order.lines as unknown as RawLine[],
-                  (order.surcharges ?? []) as unknown as RawSurcharge[],
-                )}
+                onClick={() => {
+                  danhDauDonMoi(null);
+                  moDonHoacHoiVat(
+                    order,
+                    order.lines as unknown as RawLine[],
+                    (order.surcharges ?? []) as unknown as RawSurcharge[],
+                  );
+                }}
                 className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
               >
                 <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", item.tone)}><Icon className="size-4" /></span>
@@ -1824,7 +1863,17 @@ export function ProjectOrders({
           </div>
 
           <AlertDialogFooter className="mt-0 border-t border-line bg-soft/80 px-6 py-4 sm:justify-between">
-            <Button type="button" variant="outline" className="rounded-xl" disabled={dangXacNhanVat} onClick={dongPopupVat}>
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-xl"
+              disabled={dangXacNhanVat}
+              onClick={() => {
+                dongPopupVat();
+                // Để sau: giữ đơn nháp đã nạp, không coi là đơn đang tạo dở.
+                danhDauDonMoi(null);
+              }}
+            >
               Để sau
             </Button>
             <Button
@@ -1882,7 +1931,7 @@ export function ProjectOrders({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <Button type="button" variant="outline" onClick={() => setConfirmClose(false)}>Ở lại</Button>
-            <Button type="button" variant="destructive" onClick={() => { setConfirmClose(false); setDirty(false); setCurrent(null); }}>Thoát không lưu</Button>
+            <Button type="button" variant="destructive" onClick={() => void thoatKhongLuu()}>Thoát không lưu</Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

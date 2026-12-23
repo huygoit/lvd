@@ -117,6 +117,7 @@ async function Body({
     hasAnyCapability(user, ["quotations.deliver", "quotations.create"]);
   const allowCreateContract =
     !version.contractId &&
+    !detail.projectContractId &&
     (isAuthor ||
       hasCapability(user, "quotations.respond") ||
       hasAnyCapability(user, ["quotations.create", "contracts.create"]));
@@ -157,6 +158,7 @@ async function Body({
         allowApprove={allowApprove}
         allowSend={allowSend}
         allowCreateContract={allowCreateContract}
+        quoteTitle={version.title || detail.project.name}
       />
       <article className="sheet">
         {draft ? <div className="watermark" aria-hidden="true">BẢN NHÁP</div> : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type RefObject } from "react";
 import { Copy, Plus, Trash2 } from "lucide-react";
 import { isMeasureUnit, measureUnits } from "@/shared/catalog/units";
@@ -49,6 +50,7 @@ type Goi = {
   tongTruocThue: number;
   vat: number | null;
   tongSauThue: number | null;
+  daChot: boolean;
 };
 
 type Dong = {
@@ -173,7 +175,8 @@ function payload(dong: Dong, index: number) {
 }
 
 export type QuyetToanActions = {
-  luu: () => void;
+  luuNhap: () => void;
+  chot: () => void;
   dongBoHangMuc: () => void;
   themDong: () => void;
   themNhom: () => void;
@@ -195,6 +198,7 @@ export function ProjectSettlement({
   vatPercent: number | null;
   actionsRef?: RefObject<QuyetToanActions | null>;
 }) {
+  const router = useRouter();
   const [dong, setDong] = useState<Dong[] | null>(null);
   const [loi, setLoi] = useState("");
   const [ok, setOk] = useState("");
@@ -253,19 +257,30 @@ export function ProjectSettlement({
     setOk("");
   }
 
-  async function luu(rows: Dong[]) {
+  async function luu(rows: Dong[], chot: boolean) {
+    if (chot && !window.confirm("Lưu và chốt quyết toán? Dự kiến thu, lợi nhuận và chi phí chung sẽ chuyển sang tổng bảng quyết toán.")) {
+      return;
+    }
     setBusy(true);
     setLoi("");
     setOk("");
     try {
       const hopLe = rows.filter((row) => row.name.trim());
-      const data = await callApi<Goi>(`/api/cong-trinh/${projectId}/quyet-toan`, {
+      await callApi<Goi>(`/api/cong-trinh/${projectId}/quyet-toan`, {
         method: "PUT",
         body: JSON.stringify({ items: hopLe.map((row, i) => payload(row, i)) }),
       });
+      const data = chot
+        ? await callApi<Goi>(`/api/cong-trinh/${projectId}/quyet-toan`, {
+            method: "PUT",
+            body: JSON.stringify({ chot: true }),
+          })
+        : await callApi<Goi>(`/api/cong-trinh/${projectId}/quyet-toan`);
       setDong(data.lines.map(tuApi));
       setVatHs(data.vatPercent);
-      setOk("Đã lưu bảng quyết toán.");
+      setOk(chot ? "Đã lưu và chốt quyết toán." : "Đã lưu nháp bảng quyết toán.");
+      // Chốt xong thì tải lại danh sách để trạng thái công trình hiện Đã quyết toán.
+      if (chot) router.refresh();
     } catch (caught) {
       setLoi(caught instanceof Error ? caught.message : "Không lưu được.");
     } finally {
@@ -336,7 +351,8 @@ export function ProjectSettlement({
 
   if (actionsRef) {
     actionsRef.current = {
-      luu: () => void luu(dong ?? []),
+      luuNhap: () => void luu(dong ?? [], false),
+      chot: () => void luu(dong ?? [], true),
       dongBoHangMuc: () => void dongBoTuHangMuc(),
       themDong: () => setDong((hien) => [...(hien ?? []), dongTrong()]),
       themNhom: () => setDong((hien) => [...(hien ?? []), dongNhom()]),

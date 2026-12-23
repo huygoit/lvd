@@ -28,13 +28,11 @@ const tabs = [
   "Vật tư công trình",
   "Gia công",
   "Vận chuyển",
-  "Đội thi công",
   "Hóa đơn",
   "Chi phí",
   "Đợt thanh toán",
   "Bảng quyết toán",
   "Tài liệu",
-  "Ghi chú",
 ] as const;
 
 type Tab = (typeof tabs)[number];

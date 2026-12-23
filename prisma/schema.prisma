@@ -230,6 +230,12 @@ model Project {
   progressMarks ProjectProgressMark[]
   /// Dòng bảng quyết toán (khối lượng nghiệm thu thực tế — có thể lệch hạng mục).
   settlementLines ProjectSettlementLine[]
+  /// nhap | da_chot. Chỉ khi đã chốt thì dự kiến thu, lợi nhuận và chi phí chung lấy theo quyết toán.
+  settlementStatus String @default("nhap")
+  settlementConfirmedAt DateTime?
+  settlementPretax Int?
+  settlementVat Int?
+  settlementAfterTax Int?
   documents ProjectDocument[]
   sharedCosts ProjectSharedCost[]
   fabricationContracts FabricationContract[]
@@ -913,6 +919,8 @@ model Contract {
   quotationVersion   QuotationVersion?  @relation(fields: [quotationVersionId], references: [id])
   /// Ngày ký (YYYY-MM-DD).
   signedOn           String?
+  /// Trạng thái làm việc: dang_soan / cho_ky / da_ky / da_thanh_ly.
+  status             String             @default("dang_soan")
   /// Giữ mặc định hệ thống — chưa mở UI loại HĐ / duyệt phức tạp.
   kind               String             @default("thi_cong")
   internalStatus     String             @default("nhap")
@@ -921,6 +929,11 @@ model Contract {
   executionStatus    String             @default("chua_trien_khai")
   /// Snapshot nội dung HĐ kinh tế (biến mẫu Excel + đợt thanh toán).
   contentJson        Json               @default("{}")
+  /// File mẫu HĐ khách đưa. Có file thì hợp đồng dùng mẫu khách, không đổ mẫu LVD.
+  customerTemplateFileName String        @default("")
+  customerTemplateKind     String        @default("")
+  customerTemplateStore    String        @default("")
+  customerTemplateKey      String        @default("")
   ownerId            String
   revision           Int                @default(1)
   createdAt          DateTime           @default(now())

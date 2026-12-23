@@ -1,12 +1,11 @@
 "use client";
 
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { FileDown, FileSpreadsheet, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, FileDown, FileSpreadsheet, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { callApi } from "@/shared/client/api";
-import { buttonGhost, buttonPrimary, Field, inputClass } from "@/shared/components/controls";
-import { NgayNhap } from "@/shared/components/ngay-nhap";
+import { buttonGhost, buttonPrimary, inputClass } from "@/shared/components/controls";
 import { Button } from "@/shared/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/shared/components/ui/sheet";
 import { routes } from "@/shared/config/routes";
@@ -158,10 +157,9 @@ export function ContractDocumentEditor({
   initial,
   name,
   signedOn,
-  kind = "thi_cong",
   templateVars,
   templateLines,
-  templateName,
+  onSaved,
 }: {
   id: string;
   revision: number;
@@ -169,10 +167,9 @@ export function ContractDocumentEditor({
   initial: ContractContent;
   name: string;
   signedOn: string;
-  kind?: string;
   templateVars: ContractTemplateVar[];
   templateLines: TemplateLine[];
-  templateName: string;
+  onSaved?: (revision: number) => void;
 }) {
   const router = useRouter();
   const [rev, setRev] = useState(revision);
@@ -182,14 +179,24 @@ export function ContractDocumentEditor({
       templateVars.map((v) => v.key),
     ),
   );
-  const [tenHd, setTenHd] = useState(name);
-  const [ngayKy, setNgayKy] = useState(signedOn);
   const [dots, setDots] = useState<Dot[]>(() => fromTerms(initial.paymentTerms));
   const [draftDots, setDraftDots] = useState<Dot[]>([]);
   const [moTt, setMoTt] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
+  // Mặc định xem; bấm Chỉnh sửa mới mở ô nhập.
+  const [dangSua, setDangSua] = useState(false);
+  const [banLuu, setBanLuu] = useState(() =>
+    damBaoBienMau(
+      initial,
+      templateVars.map((v) => v.key),
+    ),
+  );
+
+  useEffect(() => {
+    setRev(revision);
+  }, [revision]);
 
   const moc = useMemo(
     () => dots.map((row) => ({ content: row.content.trim(), value: row.value.trim() })),
@@ -260,12 +267,13 @@ export function ContractDocumentEditor({
         method: "PATCH",
         body: JSON.stringify({
           revision: rev,
-          name: tenHd.trim() || payload.noi_dung_hd,
-          signedOn: ngayKy.trim(),
+          name: name.trim() || payload.noi_dung_hd,
+          signedOn: signedOn.trim(),
           content: payload,
         }),
       });
       setRev(saved.revision);
+      onSaved?.(saved.revision);
       if (saved.content) {
         setContent(
           damBaoBienMau(
@@ -275,8 +283,14 @@ export function ContractDocumentEditor({
         );
         setDots(fromTerms(saved.content.paymentTerms));
       }
-      setTenHd(saved.name);
-      setNgayKy(saved.signedOn ?? "");
+      const noiDungMoi = saved.content
+        ? damBaoBienMau(
+            saved.content,
+            templateVars.map((v) => v.key),
+          )
+        : payload;
+      setBanLuu(noiDungMoi);
+      setDangSua(false);
       setOk("Đã lưu nội dung hợp đồng.");
       router.refresh();
     } catch (caught) {
@@ -317,7 +331,15 @@ export function ContractDocumentEditor({
     }
   }
 
-  const khoa = !canEdit;
+  const khoa = !canEdit || !dangSua;
+
+  function huySua() {
+    setContent(banLuu);
+    setDots(fromTerms(banLuu.paymentTerms));
+    setDangSua(false);
+    setError("");
+    setOk("");
+  }
 
   function veOBien(key: string, giuaCau = false): ReactNode {
     const meta = metaBien(templateVars, key);
@@ -328,7 +350,7 @@ export function ContractDocumentEditor({
       const dong = value ? value.split("\n").filter(Boolean) : [];
       return (
         <span className="block w-full space-y-1">
-          {canEdit ? (
+          {!khoa ? (
             <span className="flex justify-end">
               <button type="button" className={`${buttonGhost} mb-0.5 h-7 gap-1.5 px-2 text-xs`} onClick={moChinhSuaTt}>
                 <Pencil className="size-3.5" aria-hidden />
@@ -556,49 +578,7 @@ export function ContractDocumentEditor({
 
   return (
     <div className="flex min-h-[calc(100vh-5rem)] flex-col">
-      <header className="sticky top-0 z-30 border-b border-line bg-white/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-white/90 sm:px-6">
-        <div className="mx-auto flex max-w-[210mm] flex-wrap items-end gap-3">
-          <div className="min-w-0 flex-1 space-y-2">
-            <Link href="/hop-dong" className="text-xs font-semibold text-primary">
-              ← Danh sách hợp đồng
-            </Link>
-            <div className="grid gap-3 sm:grid-cols-[1fr_11rem]">
-              <Field label="Tên hợp đồng">
-                <input
-                  className={inputClass}
-                  value={tenHd}
-                  disabled={khoa}
-                  onChange={(event) => {
-                    setTenHd(event.target.value);
-                    setOk("");
-                  }}
-                />
-              </Field>
-              <Field label="Ngày ký">
-                <NgayNhap
-                  name="signedOn"
-                  value={ngayKy}
-                  disabled={khoa}
-                  className={inputClass}
-                  onChange={(value) => {
-                    setNgayKy(value);
-                    setOk("");
-                  }}
-                />
-              </Field>
-            </div>
-            <p className="text-[11px] text-muted">
-              Mẫu: {templateName || "—"} · sửa trực tiếp trên nội dung ·{" "}
-              <Link href={routes.contractTemplate} className="font-semibold text-primary">
-                Quản lý mẫu Excel
-              </Link>
-              <span className="sr-only"> {kind}</span>
-            </p>
-          </div>
-        </div>
-      </header>
-
-      <div className="flex-1 bg-[#f3f1eb] px-3 py-5 pb-28 sm:px-6">
+      <div className="flex-1 bg-[#f3f1eb] px-3 py-4 pb-28 sm:px-6">
         <article className="mx-auto max-w-[210mm] rounded-sm border border-[#d6d0c4] bg-[#fffdf8] px-7 py-9 text-[13.5px] leading-[1.65] text-ink shadow-[0_20px_48px_rgba(28,25,23,0.08)] sm:px-12 sm:py-11">
           {templateLines.length ? (
             <div className="space-y-1">
@@ -618,10 +598,13 @@ export function ContractDocumentEditor({
 
       <footer className="sticky bottom-0 z-30 border-t border-line bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur supports-[backdrop-filter]:bg-white/90 sm:px-6">
         <div className="mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 text-sm">
-            {error ? <p className="text-danger">{error}</p> : null}
-            {ok ? <p className="font-medium text-emerald-700">{ok}</p> : null}
-            {!error && !ok ? <p className="text-muted">Sửa trực tiếp trên bản hợp đồng, rồi lưu.</p> : null}
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <Link href="/hop-dong" className={buttonGhost}>
+              <ArrowLeft className="size-4" aria-hidden />
+              Danh sách hợp đồng
+            </Link>
+            {error ? <p className="text-sm text-danger">{error}</p> : null}
+            {ok ? <p className="text-sm font-medium text-emerald-700">{ok}</p> : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link href={`/in/hop-dong/${id}`} target="_blank" rel="noopener noreferrer" className={buttonGhost}>
@@ -630,13 +613,24 @@ export function ContractDocumentEditor({
             </Link>
             <button type="button" className={buttonGhost} disabled={busy} onClick={() => void xuatExcel()}>
               <FileSpreadsheet className="size-4" aria-hidden />
-              Xuất Excel
+              Tải biểu mẫu
             </button>
-            {canEdit ? (
-              <button type="button" className={buttonPrimary} disabled={busy} onClick={() => void luu()}>
-                <Save className="size-4" aria-hidden />
-                {busy ? "Đang lưu…" : "Lưu hợp đồng"}
+            {canEdit && !dangSua ? (
+              <button type="button" className={buttonPrimary} onClick={() => setDangSua(true)}>
+                <Pencil className="size-4" aria-hidden />
+                Chỉnh sửa
               </button>
+            ) : null}
+            {canEdit && dangSua ? (
+              <>
+                <button type="button" className={buttonGhost} disabled={busy} onClick={huySua}>
+                  Hủy
+                </button>
+                <button type="button" className={buttonPrimary} disabled={busy} onClick={() => void luu()}>
+                  <Save className="size-4" aria-hidden />
+                  {busy ? "Đang lưu…" : "Lưu hợp đồng"}
+                </button>
+              </>
             ) : null}
           </div>
         </div>

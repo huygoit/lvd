@@ -17,6 +17,7 @@ import {
   parseSortOrder,
   parseUnitPrice,
 } from "@/modules/projects/item-fields";
+import { nangKhiChotQuyetToan } from "@/modules/projects/stage";
 
 export type SettlementLineInput = {
   sortOrder?: unknown;
@@ -56,7 +57,13 @@ type Row = {
 async function visibleProject(user: User, projectId: string) {
   const project = await prisma.project.findUnique({
     where: { id: projectId },
-    select: { id: true, ownerId: true, vatPercent: true },
+    select: {
+      id: true,
+      ownerId: true,
+      vatPercent: true,
+      settlementStatus: true,
+      settlementPretax: true,
+    },
   });
   if (!project) throw new AppError("Không tìm thấy công trình.", 404);
   assertOwn(user, "projects.view", "projects.view.assigned", project.ownerId);
@@ -187,6 +194,7 @@ export async function listSettlement(user: User, projectId: string) {
     tongTruocThue,
     vat: project.vatPercent != null ? vat : null,
     tongSauThue: project.vatPercent != null ? tongSauThue : null,
+    daChot: project.settlementStatus === "da_chot",
   };
 }
 
@@ -325,5 +333,30 @@ export async function syncSettlementFromItems(user: User, projectId: string) {
     }),
   });
 
+  return listSettlement(user, projectId);
+}
+
+/** Chốt số quyết toán đã lưu. Sau bước này Tổng quan dùng giá trị quyết toán. */
+export async function chotSettlement(user: User, projectId: string) {
+  assertAny(user, ["projects.update", "projects.create"]);
+  const project = await visibleProject(user, projectId);
+  const bang = await listSettlement(user, projectId);
+  if (bang.lines.length === 0 || bang.tongTruocThue <= 0) {
+    throw new AppError("Cần lưu bảng quyết toán có giá trị trước khi chốt.", 400);
+  }
+  // Chốt số và trạng thái công trình cùng một lần ghi.
+  await prisma.$transaction(async (tx) => {
+    await tx.project.update({
+      where: { id: project.id },
+      data: {
+        settlementStatus: "da_chot",
+        settlementConfirmedAt: new Date(),
+        settlementPretax: bang.tongTruocThue,
+        settlementVat: bang.vat,
+        settlementAfterTax: bang.tongSauThue ?? bang.tongTruocThue,
+      },
+    });
+    await nangKhiChotQuyetToan(tx, project.id);
+  });
   return listSettlement(user, projectId);
 }

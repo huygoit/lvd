@@ -138,23 +138,24 @@ describe("phạm vi quyền", () => {
 });
 
 describe("điều hướng theo quyền và trạng thái module", () => {
-  it("thiếu quyền thì ẩn, chưa làm thì hiện mờ", () => {
+  it("thiếu quyền hoặc chưa triển khai thì ẩn menu", () => {
     const minh = buildNavigation(user("minh"));
     const finance = minh.find((group) => group.id === "tai-chinh");
-    const reports = minh.find((group) => group.id === "bao-cao");
     assert.ok(finance);
-    assert.ok(reports);
-    assert.equal(finance.items.every((item) => item.state === "disabled"), true);
-    assert.equal(reports.items.every((item) => item.state === "disabled"), true);
+    assert.deepEqual(
+      finance.items.map((item) => item.label),
+      ["Thu chi", "Công nợ"],
+    );
+    assert.equal(finance.items.every((item) => item.state === "link"), true);
+    assert.equal(minh.some((group) => group.id === "bao-cao"), false);
     assert.equal(buildNavigation(user("ha")).some((group) => group.id === "tai-chinh"), false);
     assert.equal(buildNavigation(user("ha")).some((group) => group.id === "bao-cao"), false);
     const supply = buildNavigation(user("minh")).find((group) => group.id === "cung-ung");
     assert.deepEqual(
       supply?.items.map((item) => item.label),
-      ["Mua hàng", "Đối tác", "Danh mục vật tư", "Kho/vật tư", "Nhận tại kho", "Vận chuyển"],
+      ["Đối tác", "Danh mục vật tư", "Kho/vật tư", "Nhận tại kho", "Vận chuyển"],
     );
-    assert.equal(supply?.items[0]?.state, "disabled");
-    assert.equal(supply?.items[1]?.state, "link");
+    assert.equal(supply?.items.every((item) => item.state === "link"), true);
     assert.equal(buildNavigation(user("ha")).some((group) => group.id === "cung-ung"), false);
     const hr = minh.find((group) => group.id === "nhan-su");
     assert.deepEqual(hr?.items.map((item) => item.label), ["Nhân viên", "Phòng ban", "Chức vụ", "Chức danh"]);
