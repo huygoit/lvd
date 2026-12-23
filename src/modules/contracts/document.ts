@@ -410,6 +410,7 @@ export function mauNoiDungHopDong(): Omit<
     ngay_ho_so_bkk: "07",
     tong_so_ban: "02",
     so_ban_moi_ben: "01",
+    extras: {},
   };
 }
 

@@ -213,6 +213,7 @@ export async function readProjectOverview(user: User, projectId: string): Promis
   });
   if (!project) throw new AppError("Không tìm thấy công trình.", 404);
   assertOwn(user, "projects.view", "projects.view.assigned", project.ownerId);
+  const vatPercent = project.vatPercent;
 
   const [hangMuc, chiPhi, donHang, chung, hoSo, giaCong, tienVanChuyen, thuThucTe, chiDon, chiGc, chiVc, hoaDonRows, hopDongKy] =
     await Promise.all([
@@ -345,7 +346,7 @@ export async function readProjectOverview(user: User, projectId: string): Promis
 
   function xemTheo(tienTruocThue: number): XemTongQuan {
     const so = tinhSoTongQuan({
-      vatPercent: project.vatPercent,
+      vatPercent,
       thanhTien: [tienTruocThue],
       tyLeChungBps,
       tienDonHangTruocThue,

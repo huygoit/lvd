@@ -35,21 +35,21 @@ export type ContractTemplateRow = {
 
 function parseVars(raw: unknown): ContractTemplateVar[] {
   if (!Array.isArray(raw)) return [];
-  return raw
-    .map((item) => {
-      if (!item || typeof item !== "object") return null;
-      const row = item as Record<string, unknown>;
-      const key = String(row.key ?? "").trim();
-      if (!key) return null;
-      return {
-        key,
-        label: String(row.label ?? key).trim() || key,
-        cell: String(row.cell ?? ""),
-        input: chuanKieuNhap(row.input),
-        computed: Boolean(row.computed) || undefined,
-      };
-    })
-    .filter((item): item is ContractTemplateVar => Boolean(item));
+  const out: ContractTemplateVar[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const key = String(row.key ?? "").trim();
+    if (!key) continue;
+    out.push({
+      key,
+      label: String(row.label ?? key).trim() || key,
+      cell: String(row.cell ?? ""),
+      input: chuanKieuNhap(row.input),
+      computed: row.computed ? true : undefined,
+    });
+  }
+  return out;
 }
 
 function toRow(

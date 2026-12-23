@@ -197,7 +197,7 @@ const projectSelect = {
     select: { id: true },
     take: 1,
   },
-} as const;
+};
 
 /** Tính tiến độ một công trình. */
 export async function layTienDoCongTrinh(user: User, projectId: string): Promise<TienDoCongTrinh> {

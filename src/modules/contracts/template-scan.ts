@@ -216,7 +216,8 @@ function chuoiOExcel(value: unknown): string | null {
 export async function doBienVaoWorkbook(buffer: Buffer | Uint8Array, values: Record<string, string>) {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(Buffer.from(buffer));
+  // Kiểu Buffer của Node mới lệch với khai báo của ExcelJS.
+  await wb.xlsx.load(Buffer.from(buffer) as never);
 
   wb.eachSheet((sheet) => {
     sheet.eachRow({ includeEmpty: false }, (row) => {
