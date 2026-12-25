@@ -323,7 +323,7 @@ export function PartnerForm({
               <li key={`${item.kind}-${item.id}`}>
                 {item.kind === "doi_tac" && onOpenPartner ? (
                   <button type="button" className="font-semibold text-primary" onClick={() => onOpenPartner(item.id)}>
-                    {item.kind === "khach_hang" ? `${item.code} · ${item.name}` : item.name}
+                    {item.name}
                   </button>
                 ) : (
                   <Link className="font-semibold text-primary" href={item.kind === "khach_hang" ? `/khach-hang/${item.id}` : `/doi-tac/${item.id}`}>

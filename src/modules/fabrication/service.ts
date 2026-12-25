@@ -190,6 +190,7 @@ function present(row: {
       id: string;
       documentQty: number;
       receivedQty: number;
+      receiveReason: string;
       lengthMm: number | null;
       note: string;
       material: { code: string; name: string; groupName: string; stockUnit: string };
