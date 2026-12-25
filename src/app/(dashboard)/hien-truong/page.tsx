@@ -7,6 +7,7 @@ import { rethrowPage } from "@/shared/page";
 import { FieldHome, type SupplyRequestCard } from "@/modules/field/field-home";
 import type { ProgressReportCard } from "@/modules/field/field-progress";
 import { listFieldProjects, listProgressReports, listSupplyRequests } from "@/modules/field/service";
+import { coPhieuNhan } from "@/modules/deliveries/service";
 
 export const metadata: Metadata = { title: "Hiện trường" };
 
@@ -27,7 +28,7 @@ function one(value: string | string[] | undefined) {
 async function Content({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
   const quyen = {
-    xacNhan: hasCapability(user, "receive.site"),
+    xacNhan: hasCapability(user, "receive.site") || await coPhieuNhan(user.id, "cong_trinh"),
     yeuCau: hasCapability(user, "field.supply"),
     tienDo: hasCapability(user, "field.progress"),
   };

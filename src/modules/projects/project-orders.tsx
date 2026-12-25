@@ -115,6 +115,7 @@ type OrderDeliveryLine = {
   lengthMm: number;
   documentQty: number;
   receivedQty: number;
+  receiveReason: string;
   amount: number;
 };
 
@@ -1411,24 +1412,45 @@ export function ProjectOrders({
           const duocGiao = order.status === "da_luu" && order.canShip;
           return (
             <div key={order.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-white px-4 py-3 sm:flex-nowrap">
-              <button
-                type="button"
-                onClick={() => {
-                  danhDauDonMoi(null);
-                  moDonHoacHoiVat(
-                    order,
-                    order.lines as unknown as RawLine[],
-                    (order.surcharges ?? []) as unknown as RawSurcharge[],
-                  );
-                }}
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
-              >
-                <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", item.tone)}><Icon className="size-4" /></span>
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold text-ink">{order.code} · {order.supplierName || "Chưa rõ nhà cung cấp"}</span>
-                  <span className="text-xs text-muted">{order.kindLabel} · {order.lines.length} dòng · {order.createdOn}</span>
-                </span>
-              </button>
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <span className={cn("mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl", item.tone)}><Icon className="size-4" /></span>
+                <div className="min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      danhDauDonMoi(null);
+                      moDonHoacHoiVat(
+                        order,
+                        order.lines as unknown as RawLine[],
+                        (order.surcharges ?? []) as unknown as RawSurcharge[],
+                      );
+                    }}
+                    className="block min-w-0 cursor-pointer truncate text-left text-sm font-semibold text-ink"
+                  >
+                    {order.code} · {order.supplierName || "Chưa rõ nhà cung cấp"}
+                  </button>
+                  <div className="mt-1 flex items-center justify-start gap-2">
+                    <ActionBadge title={order.fileName ? "Tải tệp đơn hàng" : "Đơn chưa có tệp"} disabled={!order.fileName} onClick={() => void taiTep(order.id, order.fileName)}>
+                      <Download className="size-4" aria-hidden />
+                      Tải về
+                    </ActionBadge>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        danhDauDonMoi(null);
+                        moDonHoacHoiVat(
+                          order,
+                          order.lines as unknown as RawLine[],
+                          (order.surcharges ?? []) as unknown as RawSurcharge[],
+                        );
+                      }}
+                      className="cursor-pointer text-left text-xs text-muted"
+                    >
+                      {order.kindLabel} · {order.lines.length} dòng · {order.createdOn}
+                    </button>
+                  </div>
+                </div>
+              </div>
               <span className="shrink-0 text-right text-sm font-semibold tabular-nums text-ink sm:w-32">{order.amount > 0 ? `${formatUnitPrice(order.amount)} ₫` : "—"}</span>
               <span className="flex shrink-0 justify-center sm:w-32">
                 {canHoiVat(order) ? <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">Chưa xác nhận VAT</span> : null}
@@ -1448,10 +1470,6 @@ export function ProjectOrders({
                 <ActionBadge title="Xem các đợt giao hàng của đơn" onClick={() => moLichSuGiao(order)}>
                   <History className="size-4" aria-hidden />
                   Lịch sử giao hàng
-                </ActionBadge>
-                <ActionBadge title={order.fileName ? "Tải tệp đơn hàng" : "Đơn chưa có tệp"} disabled={!order.fileName} onClick={() => void taiTep(order.id, order.fileName)}>
-                  <Download className="size-4" aria-hidden />
-                  Tải về
                 </ActionBadge>
                 {canEdit ? (
                   <>
@@ -1646,17 +1664,6 @@ export function ProjectOrders({
                               <tr className="border-b border-line bg-soft/50">
                                 <td colSpan={9} className="p-0">
                                   <div className="border-t border-line/70 space-y-3 px-3 py-3">
-                                    <div className="flex flex-wrap items-center justify-end gap-2">
-                                      <a
-                                        href={hrefPdf}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-primary hover:text-primary"
-                                      >
-                                        <FileDown className="size-3.5" aria-hidden />
-                                        Tải biên bản bàn giao
-                                      </a>
-                                    </div>
                                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                                       <p className="text-xs font-semibold uppercase tracking-wide text-muted">Chi tiết vật tư giao</p>
                                       <p className="text-xs text-muted">{phieu.lineCount} dòng</p>
@@ -1687,6 +1694,9 @@ export function ProjectOrders({
                                                     <span className="mt-0.5 block text-xs text-muted">
                                                       Dài {(Math.round(dong.lengthMm / 10) / 100).toString().replace(".", ",")} m
                                                     </span>
+                                                  ) : null}
+                                                  {phieu.status === "da_nhan" && dong.receivedQty < dong.documentQty && dong.receiveReason ? (
+                                                    <span className="mt-0.5 block text-xs text-amber-800">Lý do nhận thiếu: {dong.receiveReason}</span>
                                                   ) : null}
                                                 </td>
                                                 <td className="px-2.5 py-2 align-top text-muted">{dong.groupName || "—"}</td>

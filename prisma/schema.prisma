@@ -20,6 +20,7 @@ model Staff {
   position     Position?   @relation(fields: [positionId], references: [id])
   roleLinks    UserRole[]
   loginAccount LoginAccount?
+  teamMembers  ProjectTeamMember[]
 
   @@index([departmentId])
   @@index([positionId])
@@ -240,9 +241,35 @@ model Project {
   sharedCosts ProjectSharedCost[]
   fabricationContracts FabricationContract[]
   transportContracts TransportContract[]
+  teamMembers ProjectTeamMember[]
 
   @@index([customerId])
   @@index([ownerId])
+}
+
+/// Thành viên team thi công của một công trình. Nhân viên nội bộ hoặc đội khoán thuê ngoài.
+model ProjectTeamMember {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sortOrder Int
+  /// noi_bo | khoan
+  kind      String
+  staffId   String?
+  staff     Staff?   @relation(fields: [staffId], references: [id])
+  partnerId String?
+  partner   Partner? @relation(fields: [partnerId], references: [id])
+  /// doi_truong | tho | phu_viec | doi_khoan
+  role      String
+  startedOn String   @default("")
+  endedOn   String   @default("")
+  note      String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([staffId])
+  @@index([partnerId])
 }
 
 /// Báo cáo tỷ lệ hoàn thành theo giai đoạn không đo bằng hạng mục (gia công, quyết toán).
@@ -1065,6 +1092,7 @@ model Partner {
   orders              ProjectOrder[]
   fabricationContracts FabricationContract[]
   transportContracts TransportContract[]
+  teamMembers ProjectTeamMember[]
 
   @@index([status])
   @@index([taxCode])
@@ -1137,8 +1165,18 @@ model StockSlip {
   carrier   Partner?  @relation("PhieuDoiTacGiao", fields: [carrierId], references: [id])
   /// Cước phí vận chuyển (đồng). Để trống nếu chưa nhập.
   freightAmount BigInt?
-  /// Nhân viên giao hàng — đại diện bên giao / ký biên bản. Staff.id; rỗng = chưa chọn.
+  /// Nhân viên giao hàng — dùng khi giao hàng hóa khác. Staff.id; rỗng = không chọn nhân viên.
   shipperId String @default("")
+  /// Người giao đã chọn trên đơn — đại diện hoặc người liên lạc nhà cung cấp.
+  shipperName  String @default("")
+  shipperPhone String @default("")
+  shipperTitle String @default("")
+  /// Người nhận đã chọn trên form giao — in biên bản bên nhận.
+  receiverName  String @default("")
+  receiverPhone String @default("")
+  receiverTitle String @default("")
+  /// Tài khoản của người nhận — dùng để gửi thông báo và xác nhận phiếu. Staff.id; rỗng nếu người nhận không có tài khoản.
+  receiverUserId String @default("")
   projectId String?
   project   Project?  @relation(fields: [projectId], references: [id])
   orderId   String?
@@ -1198,6 +1236,8 @@ model StockSlipLine {
   material    Material  @relation(fields: [materialId], references: [id])
   documentQty  Int
   receivedQty  Int
+  /// Lý do khi thực nhận ít hơn số trên phiếu giao.
+  receiveReason String @default("")
   receiveState String @default("")
   barCount     Int    @default(0)
   lengthMm     Int?

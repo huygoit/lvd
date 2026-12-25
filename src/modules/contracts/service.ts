@@ -300,9 +300,10 @@ export async function createFromQuotation(
     },
   });
   if (!version) throw new AppError("Không tìm thấy phiên bản báo giá.", 404);
-  // Báo giá đã duyệt nội bộ là đủ để lập HĐ.
   if (version.internalStatus !== "da_duyet") throw new AppError("Chỉ lập hợp đồng từ báo giá đã duyệt.", 400);
   if (version.contract) return prisma.contract.findUniqueOrThrow({ where: { id: version.contract.id } });
+  // Lập HĐ chỉ khi khách đã chấp thuận; không tự ghi nhận chấp thuận lúc tạo.
+  if (version.customerStatus !== "chap_thuan") throw new AppError("Chỉ lập hợp đồng khi khách hàng đã chấp thuận.", 400);
   await assertCongTrinhChuaCoHopDong(prisma, version.quotation.projectId);
   assertOwn(user, "projects.view", "projects.view.assigned", version.ownerId);
 
@@ -383,17 +384,6 @@ export async function createFromQuotation(
       },
     });
 
-    // Ghi nhận khách đồng ý nếu chưa có — lập HĐ đồng nghĩa đã chốt với khách.
-    if (version.customerStatus !== "chap_thuan") {
-      await tx.quotationVersion.updateMany({
-        where: { quotationId: version.quotationId, customerStatus: "chap_thuan", id: { not: version.id } },
-        data: { customerStatus: "da_thay_the" },
-      });
-      await tx.quotationVersion.update({
-        where: { id: version.id },
-        data: { customerStatus: "chap_thuan", acceptedOn: ngay, revision: { increment: 1 } },
-      });
-    }
     await dongBoTrangThaiTuHopDong(tx, version.quotation.projectId);
 
     // Hạng mục báo giá → phạm vi HĐ (ContractLine) + hạng mục công trình.

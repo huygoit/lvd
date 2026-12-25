@@ -23,7 +23,7 @@ type Props = {
   allowApprove: boolean;
   /** Người lập hoặc người có quyền gửi/duyệt — thấy nút gửi sau khi đã duyệt. */
   allowSend: boolean;
-  /** Báo giá đã duyệt, chưa có HĐ — hiện Soạn hợp đồng. */
+  /** Báo giá đã duyệt, chưa có HĐ — hiện Tạo hợp đồng. */
   allowCreateContract: boolean;
   quoteTitle: string;
 };
@@ -99,8 +99,11 @@ export function PrintFooter({
   const [moTaoHd, setMoTaoHd] = useState(false);
 
   const showApprove = status === "cho_duyet" && allowApprove;
-  const showSend = status === "da_duyet" && allowSend;
-  const showCreate = status === "da_duyet" && allowCreateContract && customerStatus !== "tu_choi";
+  // Tạm ẩn nút gửi Zalo và email trên trang xem báo giá.
+  const hienNutGuiKhach = false;
+  const showSend = hienNutGuiKhach && status === "da_duyet" && allowSend;
+  const showCreate = status === "da_duyet" && allowCreateContract;
+  const createReady = customerStatus === "chap_thuan";
 
   async function approve() {
     setBusy(true);
@@ -157,64 +160,70 @@ export function PrintFooter({
   }
 
   return (
-    <div className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-[210mm] flex-col gap-2 px-4 py-3 sm:px-8">
-        {error ? <p className="text-sm text-danger">{error}</p> : null}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href={backHref}
-            className="inline-flex h-10 items-center gap-2 rounded-[12px] border border-line bg-white px-4 text-sm font-semibold text-ink"
-          >
-            <ArrowLeft className="size-4" aria-hidden /> Quay lại
-          </Link>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {showApprove ? (
-              <button
-                type="button"
-                disabled={busy}
-                className="inline-flex h-10 items-center gap-2 rounded-[12px] bg-emerald-600 px-4 text-sm font-semibold text-white disabled:opacity-60"
-                onClick={approve}
-              >
-                <Check className="size-4" aria-hidden /> Duyệt
-              </button>
-            ) : null}
-            {showSend ? (
-              <>
-                <button
-                  type="button"
-                  className="inline-flex h-10 items-center gap-2 rounded-[12px] border border-line bg-white px-4 text-sm font-semibold text-ink"
-                  onClick={guiZalo}
-                >
-                  <MessageCircle className="size-4" aria-hidden /> Gửi Zalo khách hàng
-                </button>
-                <button
-                  type="button"
-                  className="inline-flex h-10 items-center gap-2 rounded-[12px] border border-line bg-white px-4 text-sm font-semibold text-ink"
-                  onClick={guiEmail}
-                >
-                  <Mail className="size-4" aria-hidden /> Gửi email khách hàng
-                </button>
-              </>
-            ) : null}
-            {showCreate ? (
-              <button
-                type="button"
-                className="inline-flex h-10 items-center gap-2 rounded-[12px] bg-emerald-600 px-4 text-sm font-semibold text-white"
-                onClick={() => setMoTaoHd(true)}
-              >
-                <FileSignature className="size-4" aria-hidden /> Soạn hợp đồng
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="inline-flex h-10 items-center gap-2 rounded-[12px] bg-primary px-4 text-sm font-semibold text-white"
-              onClick={() => window.print()}
+    <>
+      <div className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-[210mm] flex-col gap-2 px-4 py-3 sm:px-8">
+          {error ? <p className="text-sm text-danger">{error}</p> : null}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Link
+              href={backHref}
+              className="inline-flex h-10 items-center gap-2 rounded-[12px] border border-line bg-white px-4 text-sm font-semibold text-ink"
             >
-              <Download className="size-4" aria-hidden /> Tải PDF
-            </button>
+              <ArrowLeft className="size-4" aria-hidden /> Quay lại
+            </Link>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {showApprove ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="inline-flex h-10 items-center gap-2 rounded-[12px] bg-emerald-600 px-4 text-sm font-semibold text-white disabled:opacity-60"
+                  onClick={approve}
+                >
+                  <Check className="size-4" aria-hidden /> Duyệt
+                </button>
+              ) : null}
+              {showSend ? (
+                <>
+                  <button
+                    type="button"
+                    className="inline-flex h-10 items-center gap-2 rounded-[12px] border border-line bg-white px-4 text-sm font-semibold text-ink"
+                    onClick={guiZalo}
+                  >
+                    <MessageCircle className="size-4" aria-hidden /> Gửi Zalo khách hàng
+                  </button>
+                  <button
+                    type="button"
+                    className="inline-flex h-10 items-center gap-2 rounded-[12px] border border-line bg-white px-4 text-sm font-semibold text-ink"
+                    onClick={guiEmail}
+                  >
+                    <Mail className="size-4" aria-hidden /> Gửi email khách hàng
+                  </button>
+                </>
+              ) : null}
+              {showCreate ? (
+                <span title={createReady ? undefined : "Chỉ tạo hợp đồng khi khách hàng đã chấp thuận."}>
+                  <button
+                    type="button"
+                    disabled={!createReady}
+                    className="inline-flex h-10 items-center gap-2 rounded-[12px] bg-emerald-600 px-4 text-sm font-semibold text-white disabled:pointer-events-none disabled:opacity-50"
+                    onClick={() => setMoTaoHd(true)}
+                  >
+                    <FileSignature className="size-4" aria-hidden /> Tạo hợp đồng
+                  </button>
+                </span>
+              ) : null}
+              <button
+                type="button"
+                className="inline-flex h-10 items-center gap-2 rounded-[12px] bg-primary px-4 text-sm font-semibold text-white"
+                onClick={() => window.print()}
+              >
+                <Download className="size-4" aria-hidden /> Tải PDF
+              </button>
+            </div>
           </div>
         </div>
       </div>
+      {/* Ngoài footer: backdrop-blur biến fixed thành khung của thanh chân trang. */}
       <CreateContractFromQuoteDialog
         open={moTaoHd}
         versionId={versionId}
@@ -222,6 +231,6 @@ export function PrintFooter({
         quoteLabel={code}
         onClose={() => setMoTaoHd(false)}
       />
-    </div>
+    </>
   );
 }

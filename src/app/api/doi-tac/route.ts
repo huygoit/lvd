@@ -33,6 +33,8 @@ export async function POST(request: Request) {
       representativeTitle: String(body.representativeTitle ?? ""),
       note: String(body.note ?? ""),
       roles: body.roles,
+      contactName: String(body.contactName ?? ""),
+      contactPhone: String(body.contactPhone ?? ""),
     });
   });
 }

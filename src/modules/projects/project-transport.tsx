@@ -21,6 +21,7 @@ type DeliveryLine = {
   lengthMm: number;
   documentQty: number;
   receivedQty: number;
+  receiveReason: string;
   amount: number;
 };
 
@@ -31,6 +32,7 @@ type Delivery = {
   statusLabel: string;
   orderId: string;
   orderCode: string;
+  sourceLabel: string;
   note: string;
   occurredAt: string;
   destinationLabel: string;
@@ -111,7 +113,7 @@ export function ProjectTransport({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">Các đợt giao hàng của công trình — đồng bộ từ lịch sử giao trên đơn mua vật tư.</p>
+        <p className="text-sm text-muted">Mọi đợt hàng tới công trình, từ đơn hoặc từ kho.</p>
         {canEdit ? (
           <Button
             type="button"
@@ -165,7 +167,7 @@ export function ProjectTransport({
           <div className="px-4 py-12 text-center">
             <Truck className="mx-auto size-9 text-muted/40" aria-hidden />
             <p className="mt-3 text-sm font-medium text-ink">Chưa có đợt giao hàng</p>
-            <p className="mt-1 text-xs text-muted">Bấm «Thêm đợt giao hàng» hoặc giao từ tab Mua vật tư.</p>
+            <p className="mt-1 text-xs text-muted">Bấm «Thêm đợt giao hàng», giao từ tab Mua vật tư, hoặc giao từ kho.</p>
           </div>
         ) : deliveries.length > 0 ? (
           <div className="overflow-x-auto">
@@ -173,7 +175,7 @@ export function ProjectTransport({
               <thead>
                 <tr className="border-b border-line bg-soft/80 text-muted">
                   <th className="h-11 px-3 text-left text-xs font-semibold uppercase tracking-wide">Mã giao hàng</th>
-                  <th className="h-11 px-3 text-left text-xs font-semibold uppercase tracking-wide">Đơn đặt hàng</th>
+                  <th className="h-11 px-3 text-left text-xs font-semibold uppercase tracking-wide">Nguồn</th>
                   <th className="h-11 px-3 text-left text-xs font-semibold uppercase tracking-wide">Người giao</th>
                   <th className="h-11 min-w-[10rem] max-w-[14rem] px-3 text-left text-xs font-semibold uppercase tracking-wide">Nơi đến</th>
                   <th className="h-11 px-3 text-left text-xs font-semibold uppercase tracking-wide">Người nhận</th>
@@ -215,7 +217,7 @@ export function ProjectTransport({
                         </td>
                         <td className="px-3 py-3 align-middle">
                           <span className="inline-flex items-center rounded-lg border border-line bg-soft px-2.5 py-1 text-xs font-semibold tabular-nums text-ink">
-                            {phieu.orderCode}
+                            {phieu.sourceLabel}
                           </span>
                         </td>
                         <td className="px-3 py-3 align-middle text-ink">{phieu.shipperName || "—"}</td>
@@ -263,17 +265,6 @@ export function ProjectTransport({
                         <tr className="border-b border-line bg-soft/50">
                           <td colSpan={9} className="p-0">
                             <div className="border-t border-line/70 space-y-3 px-3 py-3">
-                              <div className="flex flex-wrap items-center justify-end gap-2">
-                                <a
-                                  href={hrefPdf}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-primary hover:text-primary"
-                                >
-                                  <FileDown className="size-3.5" aria-hidden />
-                                  Tải biên bản bàn giao
-                                </a>
-                              </div>
                               {phieu.note && phieu.lines.length === 0 ? (
                                 <div className="rounded-xl border border-line bg-white px-3 py-3">
                                   <p className="text-xs font-semibold uppercase tracking-wide text-muted">Nội dung</p>
@@ -313,6 +304,9 @@ export function ProjectTransport({
                                               <span className="mt-0.5 block text-xs text-muted">
                                                 Dài {(Math.round(dong.lengthMm / 10) / 100).toString().replace(".", ",")} m
                                               </span>
+                                            ) : null}
+                                            {phieu.status === "da_nhan" && dong.receivedQty < dong.documentQty && dong.receiveReason ? (
+                                              <span className="mt-0.5 block text-xs text-amber-800">Lý do nhận thiếu: {dong.receiveReason}</span>
                                             ) : null}
                                           </td>
                                           <td className="px-2.5 py-2 align-top text-muted">{dong.groupName || "—"}</td>

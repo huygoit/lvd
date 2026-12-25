@@ -15,6 +15,7 @@ type SlipLine = {
   lengthMm: number;
   documentQty: number;
   receivedQty: number;
+  receiveReason: string;
 };
 
 type SlipPhoto = { id: string; url: string };
@@ -84,6 +85,7 @@ export function ReceiveScreen({ slipId, onBack, noi = "cong_trinh" }: { slipId: 
   const [recent, setRecent] = useState<SlipCard[]>([]);
   const [detail, setDetail] = useState<SlipDetail | null>(null);
   const [qty, setQty] = useState<Record<string, string>>({});
+  const [lyDo, setLyDo] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -124,8 +126,13 @@ export function ReceiveScreen({ slipId, onBack, noi = "cong_trinh" }: { slipId: 
         if (stop) return;
         setDetail(row);
         const next: Record<string, string> = {};
-        for (const line of row.lines) next[line.id] = formatStockQty(row.status === "da_nhan" ? line.receivedQty : line.documentQty);
+        const lyDoDong: Record<string, string> = {};
+        for (const line of row.lines) {
+          next[line.id] = formatStockQty(row.status === "da_nhan" ? line.receivedQty : line.documentQty);
+          lyDoDong[line.id] = line.receiveReason || "";
+        }
         setQty(next);
+        setLyDo(lyDoDong);
       })
       .catch((caught) => {
         if (!stop) setError(caught instanceof Error ? caught.message : "Không mở được phiếu.");
@@ -171,7 +178,13 @@ export function ReceiveScreen({ slipId, onBack, noi = "cong_trinh" }: { slipId: 
     try {
       const saved = await callApi<SlipDetail>(`/api/hien-truong/giao/${detail.id}/nhan`, {
         method: "POST",
-        body: JSON.stringify({ lines: detail.lines.map((line) => ({ id: line.id, received: qty[line.id] ?? "0" })) }),
+        body: JSON.stringify({
+          lines: detail.lines.map((line) => ({
+            id: line.id,
+            received: qty[line.id] ?? "0",
+            reason: lyDo[line.id] ?? "",
+          })),
+        }),
       });
       setDetail(saved);
       setWaiting((current) => current.filter((row) => row.id !== saved.id));
@@ -184,11 +197,15 @@ export function ReceiveScreen({ slipId, onBack, noi = "cong_trinh" }: { slipId: 
 
   if (picked) {
     const done = detail?.status === "da_nhan";
-    const toiCongTrinh = !detail || (detail.toKind !== "kho" && detail.toKind !== "xuong");
+    const toiCongTrinh = !detail || (detail.toKind !== "kho" && detail.toKind !== "xuong" && detail.toKind !== "ncc");
     const mismatch = Boolean(detail && done && detail.lines.some((line) => line.receivedQty !== line.documentQty));
     const invalid = Boolean(detail && !done && detail.lines.some((line) => {
       const milli = milliOf(qty[line.id] ?? "");
       return milli < 0 || milli > line.documentQty;
+    }));
+    const thieuLyDo = Boolean(detail && !done && detail.lines.some((line) => {
+      const milli = milliOf(qty[line.id] ?? "");
+      return milli >= 0 && milli < line.documentQty && !(lyDo[line.id] ?? "").trim();
     }));
     return (
       <div className="space-y-4 pb-4">
@@ -220,18 +237,18 @@ export function ReceiveScreen({ slipId, onBack, noi = "cong_trinh" }: { slipId: 
             </header>
             {done ? (
               <div className="rounded-2xl bg-emerald-50 px-4 py-3 text-emerald-900">
-                <p className="flex items-center gap-2 font-semibold"><Check className="size-4" /> {detail.toKind === "kho" ? "Đã nhận hàng tại kho" : detail.toKind === "xuong" ? "Đã nhận hàng tại xưởng" : "Đã nhận hàng tại công trình"}</p>
+                <p className="flex items-center gap-2 font-semibold"><Check className="size-4" /> {detail.toKind === "kho" ? "Đã nhận hàng tại kho" : detail.toKind === "xuong" ? "Đã nhận hàng tại xưởng" : detail.toKind === "ncc" ? "Đã xác nhận trả nhà cung cấp" : "Đã nhận hàng tại công trình"}</p>
                 <p className="mt-1 text-sm">{mismatch ? "Có lệch số lượng." : "Số nhận khớp với phiếu."}</p>
               </div>
             ) : (
-              <p className="rounded-2xl bg-primary/5 px-4 py-3 text-sm leading-6 text-ink">Vật tư đang được giao đến công trình. Xin vui lòng xác nhận khi nhận hàng.</p>
+              <p className="rounded-2xl bg-primary/5 px-4 py-3 text-sm leading-6 text-ink">{detail.toKind === "ncc" ? "Vật tư đang được trả nhà cung cấp. Xin vui lòng xác nhận khi đã giao." : "Vật tư đang được giao đến công trình. Xin vui lòng xác nhận khi nhận hàng."}</p>
             )}
             {error ? <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p> : null}
             <div className="space-y-3">
               {detail.lines.map((line) => {
                 const value = qty[line.id] ?? "";
                 const milli = milliOf(value);
-                const off = !done && milli >= 0 && milli !== line.documentQty;
+                const thieu = milli >= 0 && milli < line.documentQty;
                 return (
                   <article key={line.id} className="rounded-2xl border border-line bg-white px-4 py-3 shadow-[var(--shadow-card)]">
                     <p className="text-xs font-semibold text-primary">{line.code}</p>
@@ -241,18 +258,38 @@ export function ReceiveScreen({ slipId, onBack, noi = "cong_trinh" }: { slipId: 
                       {line.lengthMm ? ` · ${dai(line.lengthMm)}` : ""}
                     </p>
                     {done ? (
-                      <p className="mt-2 text-lg font-semibold tabular-nums text-ink">Thực nhận {formatStockQty(line.receivedQty)} {line.unit}</p>
+                      <>
+                        <p className="mt-2 text-lg font-semibold tabular-nums text-ink">Thực nhận {formatStockQty(line.receivedQty)} {line.unit}</p>
+                        {line.receivedQty < line.documentQty && line.receiveReason ? (
+                          <p className="mt-1 text-sm text-amber-800">Lý do nhận thiếu: {line.receiveReason}</p>
+                        ) : null}
+                      </>
                     ) : (
-                      <label className="mt-3 block">
-                        <span className="text-xs font-medium text-muted">Thực nhận ({line.unit})</span>
-                        <input
-                          inputMode="decimal"
-                          value={value}
-                          onChange={(event) => setQty((current) => ({ ...current, [line.id]: event.target.value }))}
-                          className="mt-1 h-14 w-full rounded-2xl border border-line bg-soft px-4 text-right text-2xl font-semibold tabular-nums text-ink outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/20"
-                        />
-                        {off ? <span className="mt-1 block text-xs font-medium text-amber-700">Lệch so với phiếu. Vẫn ghi nhận đúng số này.</span> : null}
-                      </label>
+                      <>
+                        <label className="mt-3 block">
+                          <span className="text-xs font-medium text-muted">Thực nhận ({line.unit})</span>
+                          <input
+                            inputMode="decimal"
+                            value={value}
+                            onChange={(event) => setQty((current) => ({ ...current, [line.id]: event.target.value }))}
+                            className="mt-1 h-14 w-full rounded-2xl border border-line bg-soft px-4 text-right text-2xl font-semibold tabular-nums text-ink outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/20"
+                          />
+                          {thieu ? <span className="mt-1 block text-xs font-medium text-amber-700">Nhận không đủ so với phiếu.</span> : null}
+                        </label>
+                        {thieu ? (
+                          <label className="mt-3 block">
+                            <span className="text-xs font-medium text-muted">Lý do nhận thiếu</span>
+                            <textarea
+                              value={lyDo[line.id] ?? ""}
+                              maxLength={300}
+                              rows={2}
+                              onChange={(event) => setLyDo((current) => ({ ...current, [line.id]: event.target.value }))}
+                              placeholder="Ví dụ: thiếu 1 thanh, hàng hỏng..."
+                              className="mt-1 w-full rounded-2xl border border-line bg-soft px-4 py-3 text-base text-ink outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/20"
+                            />
+                          </label>
+                        ) : null}
+                      </>
                     )}
                   </article>
                 );
@@ -288,9 +325,10 @@ export function ReceiveScreen({ slipId, onBack, noi = "cong_trinh" }: { slipId: 
             ) : null}
             {done ? null : (
               <div className="sticky bottom-3">
-                <Button type="button" className="h-12 w-full rounded-2xl text-base" disabled={busy || invalid || (toiCongTrinh && detail.photos.length === 0)} onClick={() => void confirm()}>
+                <Button type="button" className="h-12 w-full rounded-2xl text-base" disabled={busy || invalid || thieuLyDo || (toiCongTrinh && detail.photos.length === 0)} onClick={() => void confirm()}>
                   {busy ? "Đang gửi" : "Xác nhận đã nhận"}
                 </Button>
+                {thieuLyDo ? <p className="mt-2 text-center text-xs text-muted">Nhập lý do cho dòng nhận không đủ.</p> : null}
                 {toiCongTrinh && detail.photos.length === 0 ? <p className="mt-2 text-center text-xs text-muted">Chụp hoặc chọn ít nhất một ảnh hàng.</p> : null}
               </div>
             )}

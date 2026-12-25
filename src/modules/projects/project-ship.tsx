@@ -24,7 +24,26 @@ type PlanLine = {
   remaining: number;
 };
 
-type Workshop = { id: string; name: string; ready: boolean };
+type Workshop = {
+  id: string;
+  name: string;
+  ready: boolean;
+  phone: string;
+  representativeName: string;
+  representativeTitle: string;
+  contactName: string;
+  contactTitle: string;
+  contactPhone: string;
+};
+
+type TeamNhan = {
+  id: string;
+  name: string;
+  phone: string;
+  role: string;
+  roleLabel: string;
+  endedOn: string;
+};
 
 type Contract = {
   id: string;
@@ -38,7 +57,16 @@ type Contract = {
 
 type DoiTac = { id: string; name: string };
 
-type Plan = { code: string; lines: PlanLine[]; workshops: Workshop[]; contracts: Contract[]; carriers: DoiTac[] };
+type NguoiGiaoDon = { id: "dai_dien" | "lien_lac"; name: string; title: string; phone: string };
+
+type Plan = {
+  code: string;
+  lines: PlanLine[];
+  workshops: Workshop[];
+  contracts: Contract[];
+  carriers: DoiTac[];
+  shippers: NguoiGiaoDon[];
+};
 
 type MetaKhac = { workshops: Workshop[]; contracts: Contract[]; carriers: DoiTac[] };
 
@@ -56,7 +84,7 @@ type DonLuaChon = {
 export const HANG_HOA_KHAC = "__hang_hoa_khac__";
 
 // Ô đang lỗi validate phía client — dùng scroll/focus.
-type LoiO = "" | "luc" | "hopDong" | "donHang" | "noiDung" | "nguoiGiao";
+type LoiO = "" | "luc" | "hopDong" | "donHang" | "noiDung" | "nguoiGiao" | "nguoiNhan";
 
 const o = "h-10 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink outline-none focus:border-primary";
 const oLoi = "h-10 w-full rounded-lg border border-danger bg-white px-3 text-sm text-ink outline-none focus:border-danger";
@@ -122,6 +150,8 @@ export function ProjectShip({
   const [cuoc, setCuoc] = useState("");
   const [nhanVien, setNhanVien] = useState<{ id: string; name: string }[]>([]);
   const [nguoiGiaoId, setNguoiGiaoId] = useState("");
+  const [team, setTeam] = useState<TeamNhan[]>([]);
+  const [nguoiNhanId, setNguoiNhanId] = useState("");
   const [error, setError] = useState("");
   const [loiO, setLoiO] = useState<LoiO>("");
   // Dòng vật tư đang lỗi SL — highlight + focus ô số lượng.
@@ -138,6 +168,8 @@ export function ProjectShip({
   const noiDungRef = useRef<HTMLTextAreaElement>(null);
   const khoiNguoiGiaoRef = useRef<HTMLLabelElement>(null);
   const nguoiGiaoRef = useRef<HTMLSelectElement>(null);
+  const khoiNguoiNhanRef = useRef<HTMLLabelElement>(null);
+  const nguoiNhanRef = useRef<HTMLSelectElement>(null);
   const dongRefs = useRef(new Map<string, HTMLLabelElement>());
   const qtyRefs = useRef(new Map<string, HTMLInputElement>());
 
@@ -152,6 +184,33 @@ export function ProjectShip({
     () => (nguonXuong?.contracts ?? []).filter((item) => item.partnerId === xuong),
     [nguonXuong?.contracts, xuong],
   );
+  const homNay = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+  const teamDangLam = useMemo(
+    () => team.filter((item) => item.name && (!item.endedOn || item.endedOn >= homNay)),
+    [team, homNay],
+  );
+  const xuongDangChon = (nguonXuong?.workshops ?? []).find((item) => item.id === xuong);
+  const giaoTuDon = Boolean(orderHieuLuc) && !hangKhac;
+  const nguoiGiaoDon = plan?.shippers ?? [];
+
+  // Đến công trình: mặc định đội trưởng khi team đã tải.
+  useEffect(() => {
+    if (!open || noi !== "cong_trinh") return;
+    setNguoiNhanId((hien) => {
+      if (hien && teamDangLam.some((item) => item.id === hien)) return hien;
+      return teamDangLam.find((item) => item.role === "doi_truong")?.id ?? "";
+    });
+  }, [open, noi, teamDangLam]);
+
+  // Đến nhà xưởng: mặc định người liên lạc, không có thì người đại diện.
+  useEffect(() => {
+    if (!open || noi !== "xuong") return;
+    setNguoiNhanId((hien) => {
+      if (hien === "lien_lac" && xuongDangChon?.contactName) return hien;
+      if (hien === "dai_dien" && xuongDangChon?.representativeName) return hien;
+      return nguoiNhanMacDinhXuong(xuongDangChon);
+    });
+  }, [open, noi, xuongDangChon]);
 
   // Tải đối tác vận tải + danh sách nhân viên khi mở form.
   useEffect(() => {
@@ -172,6 +231,15 @@ export function ProjectShip({
       })
       .catch(() => {
         // Form vẫn mở được; thiếu list thì chọn người giao sẽ báo lỗi.
+      });
+    callApi<{ members: TeamNhan[] }>(`/api/cong-trinh/${projectId}/team`, { signal: huy.signal })
+      .then((data) => {
+        if (huy.signal.aborted) return;
+        setTeam(data.members);
+      })
+      .catch(() => {
+        if (huy.signal.aborted) return;
+        setTeam([]);
       });
     return () => huy.abort();
   }, [open, projectId]);
@@ -208,6 +276,8 @@ export function ProjectShip({
         setXuong(macDinhXuong);
         setHopDongId(hop.length === 1 ? hop[0].id : "");
         setRows(dongTuPlan(data));
+        const macDinhGiao = data.shippers.find((item) => item.id === "lien_lac") ?? data.shippers.find((item) => item.id === "dai_dien");
+        setNguoiGiaoId(macDinhGiao?.id ?? "");
         // Bổ sung carriers từ plan nếu API vận chuyển chưa về / lỗi quyền.
         if (data.carriers.length > 0) {
           setCarriers((hien) => (hien.length > 0 ? hien : data.carriers));
@@ -246,17 +316,45 @@ export function ProjectShip({
     return () => huy.abort();
   }, [open, orderHieuLuc, projectId]);
 
+  function nguoiNhanMacDinhXuong(item?: Workshop) {
+    if (!item) return "";
+    if (item.contactName) return "lien_lac";
+    if (item.representativeName) return "dai_dien";
+    return "";
+  }
+
+  function doiNoi(next: "cong_trinh" | "kho" | "xuong") {
+    setNoi(next);
+    setLoiO((hien) => (hien === "nguoiNhan" ? "" : hien));
+    if (next === "cong_trinh") {
+      const doiTruong = teamDangLam.find((item) => item.role === "doi_truong");
+      setNguoiNhanId(doiTruong?.id ?? "");
+      return;
+    }
+    if (next === "xuong") {
+      setNguoiNhanId(nguoiNhanMacDinhXuong(xuongDangChon));
+      return;
+    }
+    // Đến kho: chọn lại nhân viên nhận.
+    setNguoiNhanId("");
+  }
+
   function doiXuong(next: string) {
     setXuong(next);
-    setLoiO((hien) => (hien === "hopDong" ? "" : hien));
+    setLoiO((hien) => (hien === "hopDong" || hien === "nguoiNhan" ? "" : hien));
     const hop = (nguonXuong?.contracts ?? []).filter((item) => item.partnerId === next);
     setHopDongId(hop.length === 1 ? hop[0].id : "");
+    const xuongMoi = (nguonXuong?.workshops ?? []).find((item) => item.id === next);
+    setNguoiNhanId(nguoiNhanMacDinhXuong(xuongMoi));
   }
 
   function doiDon(next: string) {
     setDonId(next);
     setLoiO((hien) => (hien === "donHang" || hien === "noiDung" ? "" : hien));
-    if (next === HANG_HOA_KHAC) setNoiDung("");
+    if (next === HANG_HOA_KHAC) {
+      setNoiDung("");
+      setNguoiGiaoId("");
+    }
     if (error) setError("");
   }
 
@@ -267,13 +365,15 @@ export function ProjectShip({
         : oLoiMoi === "hopDong" ? khoiHopDongRef.current
           : oLoiMoi === "noiDung" ? khoiNoiDungRef.current
             : oLoiMoi === "nguoiGiao" ? khoiNguoiGiaoRef.current
-              : khoiDonRef.current;
+              : oLoiMoi === "nguoiNhan" ? khoiNguoiNhanRef.current
+                : khoiDonRef.current;
     const control =
       oLoiMoi === "luc" ? gioRef.current
         : oLoiMoi === "hopDong" ? hopDongRef.current
           : oLoiMoi === "noiDung" ? noiDungRef.current
             : oLoiMoi === "nguoiGiao" ? nguoiGiaoRef.current
-              : donRef.current;
+              : oLoiMoi === "nguoiNhan" ? nguoiNhanRef.current
+                : donRef.current;
     requestAnimationFrame(() => {
       khoi?.scrollIntoView({ behavior: "smooth", block: "center" });
       window.setTimeout(() => control?.focus(), 280);
@@ -318,6 +418,13 @@ export function ProjectShip({
         nhayToiLoi("nguoiGiao");
         return;
       }
+      if (!nguoiNhanId) {
+        const msg = "Chọn người nhận.";
+        setError(msg);
+        setLoiO("nguoiNhan");
+        nhayToiLoi("nguoiNhan");
+        return;
+      }
       if (!luc) {
         const msg = "Chọn giờ, phút và ngày hàng tới.";
         setError(msg);
@@ -342,6 +449,7 @@ export function ProjectShip({
         carrierId: doiTacId,
         freightAmount: cuoc.trim() === "" ? null : Number(digitsVnd(cuoc)),
         shipperId: nguoiGiaoId,
+        receiverId: nguoiNhanId,
       };
 
       if (hangKhac) {
@@ -418,11 +526,11 @@ export function ProjectShip({
           {error ? <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p> : null}
           <div className="grid gap-2 sm:grid-cols-3">
             {([
-              ["cong_trinh", "Công trình"],
-              ["kho", "Kho công ty"],
-              ["xuong", "Nhà xưởng"],
+              ["cong_trinh", "Đến công trình"],
+              ["kho", "Đến kho công ty"],
+              ["xuong", "Đến nhà xưởng"],
             ] as const).map(([id, label]) => (
-              <button key={id} type="button" onClick={() => setNoi(id)} className={id === noi ? "h-11 rounded-xl border border-primary bg-primary/10 text-sm font-semibold text-primary" : "h-11 rounded-xl border border-line bg-white text-sm font-medium text-ink"}>
+              <button key={id} type="button" onClick={() => doiNoi(id)} className={id === noi ? "h-11 rounded-xl border border-primary bg-primary/10 text-sm font-semibold text-primary" : "h-11 rounded-xl border border-line bg-white text-sm font-medium text-ink"}>
                 {label}
               </button>
             ))}
@@ -496,7 +604,7 @@ export function ProjectShip({
           ) : null}
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <label ref={khoiNguoiGiaoRef} className="block space-y-1.5 sm:col-span-2">
+            <label ref={khoiNguoiGiaoRef} className="block space-y-1.5">
               <span className={cn("text-xs font-medium", loiO === "nguoiGiao" ? "text-danger" : "text-muted")}>
                 Người giao
               </span>
@@ -512,17 +620,77 @@ export function ProjectShip({
                 }}
                 className={cn(loiO === "nguoiGiao" ? oLoi : o)}
               >
-                <option value="">Chọn nhân viên…</option>
-                {nhanVien.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
+                <option value="">{giaoTuDon ? "Chọn người giao…" : "Chọn nhân viên…"}</option>
+                {giaoTuDon
+                  ? nguoiGiaoDon.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.id === "dai_dien" ? "Người đại diện" : "Người liên lạc"} · {item.name}
+                      </option>
+                    ))
+                  : nhanVien.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
               </select>
               {loiO === "nguoiGiao" ? (
                 <p className="text-xs text-danger">Chọn người giao — sẽ là đại diện bên giao ký biên bản.</p>
+              ) : giaoTuDon && plan && nguoiGiaoDon.length === 0 ? (
+                <p className="text-xs text-muted">Nhà cung cấp chưa có người đại diện hoặc người liên lạc.</p>
               ) : (
                 <p className="text-xs text-muted">Người này là đại diện bên giao và ký biên bản bàn giao.</p>
+              )}
+            </label>
+            <label ref={khoiNguoiNhanRef} className="block space-y-1.5">
+              <span className={cn("text-xs font-medium", loiO === "nguoiNhan" ? "text-danger" : "text-muted")}>
+                Người nhận
+              </span>
+              <select
+                ref={nguoiNhanRef}
+                value={nguoiNhanId}
+                aria-invalid={loiO === "nguoiNhan" || undefined}
+                aria-label="Người nhận"
+                onChange={(event) => {
+                  setNguoiNhanId(event.target.value);
+                  setLoiO((hien) => (hien === "nguoiNhan" ? "" : hien));
+                  if (error) setError("");
+                }}
+                className={cn(loiO === "nguoiNhan" ? oLoi : o)}
+              >
+                <option value="">Chọn người nhận…</option>
+                {noi === "kho"
+                  ? nhanVien.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))
+                  : noi === "cong_trinh"
+                    ? teamDangLam.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name} · {item.roleLabel}
+                        </option>
+                      ))
+                    : (
+                      <>
+                        {xuongDangChon?.representativeName ? (
+                          <option value="dai_dien">Người đại diện · {xuongDangChon.representativeName}</option>
+                        ) : null}
+                        {xuongDangChon?.contactName ? (
+                          <option value="lien_lac">Người liên lạc · {xuongDangChon.contactName}</option>
+                        ) : null}
+                      </>
+                    )}
+              </select>
+              {loiO === "nguoiNhan" ? (
+                <p className="text-xs text-danger">Chọn người nhận — sẽ là đại diện bên nhận ký biên bản.</p>
+              ) : noi === "kho" && nhanVien.length === 0 ? (
+                <p className="text-xs text-muted">Chưa có nhân viên để chọn người nhận.</p>
+              ) : noi === "cong_trinh" && teamDangLam.length === 0 ? (
+                <p role="alert" className="text-xs font-medium text-danger">Công trình chưa có team thi công nên không thể nhận hàng.</p>
+              ) : noi === "xuong" && xuongDangChon && !xuongDangChon.representativeName && !xuongDangChon.contactName ? (
+                <p className="text-xs text-muted">Xưởng chưa có người đại diện hoặc người liên lạc.</p>
+              ) : (
+                <p className="text-xs text-muted">Người này là đại diện bên nhận và ký biên bản bàn giao.</p>
               )}
             </label>
             <label className="block space-y-1.5">

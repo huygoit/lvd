@@ -117,10 +117,10 @@ export function HandoverPrint({
               )}
               <tr>
                 <td colSpan={4} className="border border-[#a8a29e] px-1.5 py-1.5 font-semibold">
-                  TỔNG CỘNG (số dòng)
+                  TỔNG CỘNG
                 </td>
                 <td className="border border-[#a8a29e] px-1.5 py-1.5 text-right font-semibold tabular-nums">
-                  {data.hang.length}
+                  {data.tong_so_luong}
                 </td>
                 <td colSpan={3} className="border border-[#a8a29e]" />
               </tr>

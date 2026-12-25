@@ -7,6 +7,7 @@ import { assertAny } from "@/modules/system/access";
 import { nextCode } from "@/modules/system/codes";
 import { parseRoles, type PartnerRole } from "@/modules/partners/roles";
 import { canonJobTitle } from "@/modules/settings/job-titles";
+import { parsePartnerSignatoryTitle } from "@/modules/partners/signatory";
 
 const pageSize = 15;
 
@@ -26,6 +27,8 @@ export type PartnerInput = {
   note?: string;
   roles: unknown;
   revision?: number;
+  contactName?: string;
+  contactPhone?: string;
 };
 
 export type PartnerWarning = {
@@ -39,16 +42,8 @@ function text(value: string | undefined) {
   return (value ?? "").trim();
 }
 
-function partnerCode(value: string | undefined, required: boolean) {
-  const code = text(value).replace(/\s+/g, "");
-  if (!code && required) throw new AppError("Cần nhập mã đối tác.", 400);
-  if (code.length > 40) throw new AppError("Mã đối tác tối đa 40 ký tự.", 400);
-  if (code && !/^[\p{L}\p{N}-]+$/u.test(code)) throw new AppError("Mã đối tác chỉ dùng chữ, số và dấu gạch.", 400);
-  return code;
-}
-
 function normalizeTax(value: string) {
-  return value.replace(/[\s.-]/g, "").toUpperCase();
+  return value.replace(/\D/g, "");
 }
 
 function phoneDigits(value: string) {
@@ -63,7 +58,7 @@ function assertEmail(value: string) {
 function assertPhone(value: string) {
   if (!value) return;
   const digits = phoneDigits(value);
-  if (digits.length < 9 || digits.length > 12) throw new AppError("Điện thoại cần từ 9 đến 12 chữ số.", 400);
+  if (digits.length !== 10) throw new AppError("Điện thoại cần đúng 10 chữ số.", 400);
 }
 
 function assertTax(value: string) {
@@ -80,7 +75,7 @@ function cleanWebsite(value: string) {
 
 function cleanSupplierBank(bankName: string, accountNumber: string) {
   const name = bankName.trim();
-  const number = accountNumber.replace(/[\s.-]/g, "");
+  const number = accountNumber.replace(/\D/g, "");
   if (!name && !number) return { bankName: "", accountNumber: "" };
   if (!name) throw new AppError("Cần nhập tên ngân hàng.", 400);
   if (!/^\d{6,20}$/.test(number)) throw new AppError("Số tài khoản cần từ 6 đến 20 chữ số.", 400);
@@ -91,12 +86,13 @@ function clean(input: PartnerInput) {
   const roles = parseRoles(input.roles);
   const taxCode = normalizeTax(text(input.taxCode));
   const email = text(input.email).toLowerCase();
-  const phone = text(input.phone);
+  const phone = phoneDigits(text(input.phone));
   const bank = cleanSupplierBank(text(input.bankName), text(input.accountNumber));
   assertEmail(email);
   assertPhone(phone);
   assertTax(taxCode);
   if (!text(input.name)) throw new AppError("Cần nhập tên đối tác.", 400);
+  if (!text(input.representativeName)) throw new AppError("Nhập người đại diện.", 400);
   return {
     roles,
     name: text(input.name),
@@ -114,18 +110,6 @@ function clean(input: PartnerInput) {
   };
 }
 
-async function assertCodeFree(code: string, ignoreId?: string) {
-  if (!code) return;
-  const existing = await prisma.partner.findFirst({
-    where: { code: { equals: code, mode: "insensitive" }, ...(ignoreId ? { id: { not: ignoreId } } : {}) },
-    select: { id: true, code: true, name: true },
-  });
-  if (existing) {
-    const label = existing.name ? `${existing.code} · ${existing.name}` : existing.code;
-    throw new AppError(`Mã đối tác đã thuộc ${label}.`, 409, { partnerId: existing.id });
-  }
-}
-
 async function assertTaxFree(taxCode: string, ignoreId?: string) {
   if (!taxCode) return;
   const existing = await prisma.partner.findFirst({
@@ -133,7 +117,7 @@ async function assertTaxFree(taxCode: string, ignoreId?: string) {
     select: { id: true, code: true, name: true },
   });
   if (existing) {
-    throw new AppError(`Mã số thuế đã thuộc ${existing.code} · ${existing.name}.`, 409, { partnerId: existing.id });
+    throw new AppError(`Mã số thuế đã thuộc ${existing.name}.`, 409, { partnerId: existing.id });
   }
 }
 
@@ -239,13 +223,17 @@ export async function getPartner(user: User, id: string) {
 export async function createPartner(user: User, input: PartnerInput, now = new Date()) {
   assertAny(user, ["partners.create"]);
   const data = clean(input);
-  data.representativeTitle = await canonJobTitle(data.representativeTitle);
-  const requested = partnerCode(input.code, false);
-  await assertCodeFree(requested);
+  data.representativeTitle = parsePartnerSignatoryTitle(data.representativeTitle);
+  const contactName = text(input.contactName);
+  const contactPhone = phoneDigits(text(input.contactPhone));
+  if (!contactName) throw new AppError("Nhập người liên lạc.", 400);
+  if (!contactPhone) throw new AppError("Nhập số điện thoại người liên lạc.", 400);
+  assertPhone(contactPhone);
   await assertTaxFree(data.taxCode);
   const warnings = await warningsFor(data);
   const created = await prisma.$transaction(async (tx) => {
-    const code = requested || await nextCode(tx, "DT", now);
+    // Mã đối tác luôn tự sinh, không nhận mã nhập tay.
+    const code = await nextCode(tx, "DT", now);
     const partner = await tx.partner.create({
       data: {
         code,
@@ -262,6 +250,17 @@ export async function createPartner(user: User, input: PartnerInput, now = new D
         representativeTitle: data.representativeTitle,
         note: data.note,
         roles: { create: data.roles.map((role) => ({ role })) },
+        ...(contactName
+          ? {
+              contacts: {
+                create: {
+                  name: contactName,
+                  phone: contactPhone,
+                  isPrimary: true,
+                },
+              },
+            }
+          : {}),
       },
     });
     await writeAudit(tx, user.id, "tao", "doi_tac", partner.id, `Tạo đối tác ${code}`);
@@ -276,9 +275,14 @@ export async function updatePartner(user: User, id: string, input: PartnerInput)
   if (!current) throw new AppError("Không tìm thấy đối tác.", 404);
   if (current.revision !== input.revision) throw new AppError("Đối tác vừa được cập nhật. Hãy tải lại.", 409);
   const data = clean(input);
-  data.representativeTitle = await canonJobTitle(data.representativeTitle, current.representativeTitle);
-  const code = partnerCode(input.code, true);
-  await assertCodeFree(code, id);
+  data.representativeTitle = parsePartnerSignatoryTitle(data.representativeTitle, current.representativeTitle);
+  const contactName = text(input.contactName);
+  const contactPhone = phoneDigits(text(input.contactPhone));
+  if (!contactName) throw new AppError("Nhập người liên lạc.", 400);
+  if (!contactPhone) throw new AppError("Nhập số điện thoại người liên lạc.", 400);
+  assertPhone(contactPhone);
+  // Mã đối tác chỉ sinh lúc tạo, khi sửa giữ nguyên mã cũ.
+  const code = current.code;
   await assertTaxFree(data.taxCode, id);
   const warnings = await warningsFor(data, id);
   const result = await prisma.$transaction(async (tx) => {
@@ -310,6 +314,20 @@ export async function updatePartner(user: User, id: string, input: PartnerInput)
         update: {},
       });
     }
+    // Người liên lạc bắt buộc, luôn ghi vào liên hệ chính.
+    const primary =
+      (await tx.partnerContact.findFirst({ where: { partnerId: id, isPrimary: true } })) ??
+      (await tx.partnerContact.findFirst({ where: { partnerId: id }, orderBy: { name: "asc" } }));
+    if (primary) {
+      await tx.partnerContact.update({
+        where: { id: primary.id },
+        data: { name: contactName, phone: contactPhone, isPrimary: true },
+      });
+    } else {
+      await tx.partnerContact.create({
+        data: { partnerId: id, name: contactName, phone: contactPhone, isPrimary: true },
+      });
+    }
     await writeAudit(tx, user.id, "sua", "doi_tac", id, `Cập nhật ${code}`);
     return tx.partner.findUniqueOrThrow({ where: { id } });
   });
@@ -320,6 +338,8 @@ export async function deletePartner(user: User, id: string) {
   assertAny(user, ["partners.archive"]);
   const current = await prisma.partner.findUnique({ where: { id } });
   if (!current) throw new AppError("Không tìm thấy đối tác.", 404);
+  const dangTeam = await prisma.projectTeamMember.count({ where: { partnerId: id } });
+  if (dangTeam > 0) throw new AppError("Đối tác đang nằm trong team thi công nên không xóa được.", 400);
   await prisma.$transaction(async (tx) => {
     await writeAudit(tx, user.id, "xoa", "doi_tac", id, `Xóa đối tác ${current.code}`);
     await tx.partner.delete({ where: { id } });
@@ -348,7 +368,7 @@ export async function savePartnerContact(
   if (!name) throw new AppError("Cần nhập họ tên người liên hệ.", 400);
   const title = await canonJobTitle(text(input.title));
   const email = text(input.email).toLowerCase();
-  const phone = text(input.phone);
+  const phone = phoneDigits(text(input.phone));
   assertEmail(email);
   assertPhone(phone);
   await prisma.$transaction(async (tx) => {

@@ -10,6 +10,7 @@ import { assertAny, assertOwn } from "@/modules/system/access";
 import { writeAudit } from "@/modules/system/audit";
 import { nextCode } from "@/modules/system/codes";
 import { phanBoGiao } from "@/modules/deliveries/service";
+import { clearOrderHold, syncOrderHold } from "@/modules/stock/order-hold";
 import { cleanSupplierContact, readOrderPdf, type PdfLine, type VatMode } from "@/modules/projects/order-pdf";
 import { docTep, ghiTep, khoaDonHang, noiLuuHienTai, xoaTep, type NoiLuu } from "@/modules/projects/document-store";
 
@@ -949,6 +950,8 @@ export async function saveProjectOrder(user: User, projectId: string, orderId: s
       include,
     });
     await writeAudit(tx, user.id, "sua", "don_hang", order.id, `Lưu ${order.code}`);
+    // Đơn đã lưu thì hàng chưa giao vẫn nằm ở nhà cung cấp.
+    await syncOrderHold(tx, order.id);
     return order;
   });
   return present(saved);
@@ -1032,6 +1035,7 @@ export async function deleteProjectOrder(user: User, projectId: string, orderId:
   const sent = await prisma.stockSlip.findFirst({ where: { orderId, kind: "giao_hang" }, select: { code: true } });
   if (sent) throw new AppError(`Đơn đã có phiếu giao ${sent.code}, không xóa.`, 400);
   await prisma.$transaction(async (tx) => {
+    await clearOrderHold(tx, orderId);
     await tx.projectOrder.delete({ where: { id: orderId } });
     await writeAudit(tx, user.id, "xoa", "don_hang", orderId, `Xóa ${current.code}`);
   });

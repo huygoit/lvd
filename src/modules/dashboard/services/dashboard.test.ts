@@ -153,7 +153,7 @@ describe("điều hướng theo quyền và trạng thái module", () => {
     const supply = buildNavigation(user("minh")).find((group) => group.id === "cung-ung");
     assert.deepEqual(
       supply?.items.map((item) => item.label),
-      ["Đối tác", "Danh mục vật tư", "Kho/vật tư", "Nhận tại kho", "Vận chuyển"],
+      ["Vật tư tồn kho", "Phiếu xuất nhập vật tư", "Danh mục vật tư"],
     );
     assert.equal(supply?.items.every((item) => item.state === "link"), true);
     assert.equal(buildNavigation(user("ha")).some((group) => group.id === "cung-ung"), false);

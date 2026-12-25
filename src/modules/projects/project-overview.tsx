@@ -14,6 +14,7 @@ import { ProjectContractPayments } from "@/modules/projects/project-contract-pay
 import { ProjectInvoices } from "@/modules/projects/project-invoices";
 import { ProjectProgressPanel } from "@/modules/projects/project-progress";
 import { ProjectSettlement, type QuyetToanActions } from "@/modules/projects/project-settlement";
+import { ProjectTeam, type TeamActions } from "@/modules/projects/project-team";
 
 export function dateLabel(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -24,6 +25,7 @@ export function dateLabel(value: string) {
 const tabs = [
   "Tổng quan",
   "Hạng mục",
+  "Team thi công",
   "Mua vật tư",
   "Vật tư công trình",
   "Gia công",
@@ -49,8 +51,10 @@ export function ProjectOverview({
   canEditPayment,
   onHangMuc,
   onQuyetToan,
+  onTeam,
   addLineRef,
   quyetToanRef,
+  teamRef,
 }: {
   project: {
     id: string;
@@ -77,12 +81,15 @@ export function ProjectOverview({
   canEditPayment: boolean;
   onHangMuc: (active: boolean) => void;
   onQuyetToan: (active: boolean) => void;
+  onTeam: (active: boolean) => void;
   addLineRef: RefObject<HangMucActions | null>;
   quyetToanRef: RefObject<QuyetToanActions | null>;
+  teamRef: RefObject<TeamActions | null>;
 }) {
   const [tab, setTab] = useState<Tab>("Tổng quan");
   const hangMuc = tab === "Hạng mục";
   const quyetToan = tab === "Bảng quyết toán";
+  const team = tab === "Team thi công";
 
   // Báo cho board biết tab đang mở — chỉ trong effect, tránh setState lúc render.
   useEffect(() => {
@@ -93,12 +100,17 @@ export function ProjectOverview({
     onQuyetToan(quyetToan);
   }, [quyetToan, onQuyetToan]);
 
+  useEffect(() => {
+    onTeam(team);
+  }, [team, onTeam]);
+
   useEffect(
     () => () => {
       onHangMuc(false);
       onQuyetToan(false);
+      onTeam(false);
     },
-    [onHangMuc, onQuyetToan],
+    [onHangMuc, onQuyetToan, onTeam],
   );
 
   return (
@@ -125,6 +137,8 @@ export function ProjectOverview({
         </div>
       ) : tab === "Hạng mục" ? (
         <ProjectItems projectId={project.id} defaultOwnerId={project.ownerId} staff={staff} canEdit={canEdit} addLineRef={addLineRef} vatPercent={project.vatPercent} />
+      ) : tab === "Team thi công" ? (
+        <ProjectTeam projectId={project.id} canEdit={canEdit} actionsRef={teamRef} />
       ) : tab === "Bảng quyết toán" ? (
         <ProjectSettlement
           projectId={project.id}

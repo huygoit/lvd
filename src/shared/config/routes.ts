@@ -10,6 +10,7 @@ export const routes = {
   partners: "/doi-tac",
   materials: "/vat-tu",
   stock: "/kho",
+  stockSlips: "/kho?muc=phieu",
   receiveWarehouse: "/kho/nhan",
   receiveWorkshop: "/xuong/nhan",
   workshops: "/cai-dat/xuong",

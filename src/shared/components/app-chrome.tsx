@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Bell, ChevronDown, LogOut, Menu, Search, X, type LucideIcon } from "lucide-react";
 import {
@@ -242,13 +242,31 @@ export function AppChrome({
   );
 }
 
+/** Menu kho tách tồn và phiếu bằng tham số muc trên cùng đường /kho. */
+function mucMenuDangMo(pathname: string, muc: string | null, href: string) {
+  const [path, query = ""] = href.split("?");
+  if (path === "/kho") {
+    if (pathname !== "/kho") return false;
+    const muonPhieu = new URLSearchParams(query).get("muc") === "phieu";
+    return muonPhieu ? muc === "phieu" : muc !== "phieu";
+  }
+  return pathname === path || pathname.startsWith(`${path}/`);
+}
+
+function nhomMenuDangMo(pathname: string, href: string) {
+  const path = href.split("?")[0] ?? href;
+  return pathname === path || pathname.startsWith(`${path}/`);
+}
+
 function NavEntry({ group, canhPhai = false, gon = false }: { group: NavGroup; canhPhai?: boolean; gon?: boolean }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const muc = searchParams.get("muc");
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
-  const active = group.href ? pathname === group.href : group.items.some((item) => item.href && pathname.startsWith(item.href));
+  const active = group.href ? pathname === group.href : group.items.some((item) => item.href && nhomMenuDangMo(pathname, item.href));
 
   useEffect(() => {
     if (!open) return;
@@ -326,7 +344,7 @@ function NavEntry({ group, canhPhai = false, gon = false }: { group: NavGroup; c
                 role="menuitem"
                 href={item.href}
                 className={cn("flex min-h-11 items-center gap-2.5 rounded-[10px] px-2 text-sm text-ink hover:bg-soft", focusRing)}
-                aria-current={pathname.startsWith(item.href) ? "page" : undefined}
+                aria-current={mucMenuDangMo(pathname, muc, item.href) ? "page" : undefined}
                 onClick={() => setOpen(false)}
               >
                 <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-soft text-navy">
@@ -553,7 +571,7 @@ function NoticeMenu({ attention }: { attention: Attention }) {
         ) : null}
       </button>
       {open ? (
-        <div className="absolute right-0 top-12 z-50 flex max-h-[min(32rem,70vh)] w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[18px] border border-line bg-white shadow-[var(--shadow-card)]">
+        <div className="absolute right-0 top-12 z-50 flex max-h-[min(32rem,70vh)] w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[18px] border border-line bg-white shadow-[var(--shadow-card)] max-md:fixed max-md:inset-x-3 max-md:top-[4.25rem] max-md:w-auto">
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
           {notices.length ? (
             <div className="mb-2">

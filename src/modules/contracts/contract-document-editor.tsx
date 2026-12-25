@@ -323,7 +323,6 @@ export function ContractDocumentEditor({
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      setOk("Đã tải file Excel (đổ từ mẫu đang dùng).");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Không xuất được Excel.");
     } finally {
@@ -613,7 +612,7 @@ export function ContractDocumentEditor({
             </Link>
             <button type="button" className={buttonGhost} disabled={busy} onClick={() => void xuatExcel()}>
               <FileSpreadsheet className="size-4" aria-hidden />
-              Tải biểu mẫu
+              Xuất Excel
             </button>
             {canEdit && !dangSua ? (
               <button type="button" className={buttonPrimary} onClick={() => setDangSua(true)}>

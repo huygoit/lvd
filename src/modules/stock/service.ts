@@ -371,7 +371,8 @@ export async function listSlips(user: User, filters: { q?: string; kind?: string
   const q = filters.q?.trim();
   const page = Math.max(1, filters.page || 1);
   const where: Prisma.StockSlipWhereInput = {
-    ...(filters.kind && isStockSlipKind(filters.kind) ? { kind: filters.kind } : {}),
+    // Phiếu giữ hàng theo đơn chỉ phục vụ sổ tồn, không hiện trên danh sách phiếu.
+    kind: filters.kind && isStockSlipKind(filters.kind) ? filters.kind : { not: "dat_hang" },
     ...(q
       ? {
           OR: [
@@ -466,7 +467,7 @@ export async function listBalances(user: User, filters: { q?: string; place?: st
 export async function getSlip(user: User, id: string) {
   assertAny(user, ["inventory.view"]);
   const row = await prisma.stockSlip.findUnique({ where: { id }, include: slipInclude });
-  if (!row) throw new AppError("Không tìm thấy phiếu.", 404);
+  if (!row || row.kind === "dat_hang") throw new AppError("Không tìm thấy phiếu.", 404);
   const files = await prisma.attachment.findMany({
     where: { entityType: "phieu_kho", entityId: id },
     select: { id: true, fileName: true },
@@ -759,6 +760,7 @@ export async function listMaterialsAtProject(projectId: string) {
     ordered: number;
     made: number;
     held: number;
+    ncc: number;
     shipping: number;
     slipIds: Set<string>;
   };
@@ -776,6 +778,7 @@ export async function listMaterialsAtProject(projectId: string) {
       ordered: 0,
       made: 0,
       held: 0,
+      ncc: 0,
       shipping: 0,
       slipIds: new Set<string>(),
     };
@@ -785,7 +788,8 @@ export async function listMaterialsAtProject(projectId: string) {
     else if (move.placeKind === "hong") row.broken += delta;
     else if (move.placeKind === "da_dat") row.ordered += delta;
     else if (move.placeKind === "da_san_xuat") row.made += delta;
-    else if (move.placeKind === "ncc" || move.placeKind === "xuong") row.held += delta;
+    else if (move.placeKind === "ncc") row.ncc += delta;
+    else if (move.placeKind === "xuong") row.held += delta;
     else if (move.placeKind === "dang_giao") row.shipping += delta;
     row.slipIds.add(move.slipId);
     rows.set(move.materialId, row);
@@ -793,7 +797,7 @@ export async function listMaterialsAtProject(projectId: string) {
   const slipIds = [...new Set(moves.map((move) => move.slipId))];
   const slips = slipIds.length
     ? await prisma.stockSlip.findMany({
-        where: { id: { in: slipIds }, status: { in: ["da_ghi", "da_nhan", "cho_nhan"] } },
+        where: { id: { in: slipIds }, kind: { not: "dat_hang" }, status: { in: ["da_ghi", "da_nhan", "cho_nhan"] } },
         include: {
           partner: { select: { code: true, name: true } },
           lines: { select: { materialId: true, documentQty: true, receivedQty: true } },
@@ -802,7 +806,7 @@ export async function listMaterialsAtProject(projectId: string) {
       })
     : [];
   const listed = [...rows.values()]
-    .filter((row) => row.site > 0 || row.installed > 0 || row.broken > 0 || row.ordered > 0 || row.made > 0 || row.held > 0 || row.shipping > 0)
+    .filter((row) => row.site > 0 || row.installed > 0 || row.broken > 0 || row.ordered > 0 || row.made > 0 || row.held > 0 || row.ncc > 0 || row.shipping > 0)
     .sort((a, b) => a.code.localeCompare(b.code, "vi"));
   const materials = listed.map((row) => {
     const slipRows = slips.flatMap((slip) => {
@@ -834,6 +838,7 @@ export async function listMaterialsAtProject(projectId: string) {
       ordered: row.ordered,
       made: row.made,
       held: row.held,
+      ncc: row.ncc,
       shipping: row.shipping,
       mismatch: slipRows.some((slip) => slip.mismatch),
       slips: slipRows,
@@ -846,7 +851,7 @@ export async function listMaterialsAtProject(projectId: string) {
       site: count((row) => row.site),
       installed: count((row) => row.installed),
       broken: count((row) => row.broken),
-      away: count((row) => row.ordered + row.made + row.held + row.shipping),
+      away: count((row) => row.ordered + row.made + row.held + row.ncc + row.shipping),
     },
   };
 }

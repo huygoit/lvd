@@ -131,6 +131,7 @@ const include = {
           id: true,
           documentQty: true,
           receivedQty: true,
+          receiveReason: true,
           lengthMm: true,
           note: true,
           material: { select: { code: true, name: true, groupName: true, stockUnit: true } },
@@ -275,6 +276,7 @@ function present(row: {
           lengthMm: dong.lengthMm ?? 0,
           documentQty: dong.documentQty,
           receivedQty: dong.receivedQty,
+          receiveReason: dong.receiveReason,
         })),
       };
     }),

@@ -69,6 +69,8 @@ const blank: PartnerDraft = {
   representativeTitle: "",
   note: "",
   roles: [],
+  contactName: "",
+  contactPhone: "",
 };
 
 function listHref(q: string, role: string, status: string, page?: number) {
@@ -175,7 +177,9 @@ export function PartnerBoard({
   const sheetText = mode === "them" || mode === "sua"
     ? ""
     : detail
-        ? `${detail.code}${detail.status === "luu_tru" ? " · Đã lưu trữ" : ""}`
+        ? detail.status === "luu_tru"
+          ? "Đã lưu trữ"
+          : ""
         : "Đang mở hồ sơ.";
 
   return (
@@ -184,7 +188,7 @@ export function PartnerBoard({
         <div>
           <h1 className="text-2xl font-semibold text-ink">Đối tác</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted">
-            {countLabel}. Một công ty một hồ sơ, gắn nhiều vai trò. Bấm mã hoặc tên để xem.
+            {countLabel}. Một công ty một hồ sơ, gắn nhiều vai trò. Bấm tên để xem.
           </p>
         </div>
         {canCreate ? (
@@ -216,7 +220,7 @@ export function PartnerBoard({
       </div>
       <form className="flex flex-wrap gap-2" action="/doi-tac">
         {activeRole ? <input type="hidden" name="vai-tro" value={activeRole} /> : null}
-        <input name="q" defaultValue={q} placeholder="Tên, mã, điện thoại, thuế" className={`${inputClass} max-w-sm`} />
+        <input name="q" defaultValue={q} placeholder="Tên, điện thoại, thuế" className={`${inputClass} max-w-sm`} />
         <select name="trang-thai" defaultValue={status} className={`${selectClass} max-w-[180px]`}>
           <option value="dang_dung">Đang sử dụng</option>
           <option value="luu_tru">Đã lưu trữ</option>
@@ -227,7 +231,6 @@ export function PartnerBoard({
         <Table>
           <TableHeader>
             <TableRow className="bg-soft hover:bg-soft">
-              <TableHead>Mã</TableHead>
               <TableHead>Đối tác</TableHead>
               <TableHead>Vai trò</TableHead>
               <TableHead>Mã số thuế</TableHead>
@@ -238,23 +241,18 @@ export function PartnerBoard({
           <TableBody>
             {rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="py-8 text-center text-sm text-muted">
+                <TableCell colSpan={5} className="py-8 text-center text-sm text-muted">
                   Chưa có đối tác phù hợp. Thêm công ty cung cấp, xưởng, đơn vị vận tải hoặc đội thuê ngoài.
                 </TableCell>
               </TableRow>
             ) : null}
             {rows.map((row) => (
               <TableRow key={row.id}>
-                <TableCell>
-                  <button type="button" className="font-semibold text-primary" onClick={() => openMode("xem", row.id)}>
-                    {row.code}
-                  </button>
-                </TableCell>
                 <TableCell className="whitespace-normal">
-                  <button type="button" className="text-left font-medium text-ink" onClick={() => openMode("xem", row.id)}>
+                  <button type="button" className="text-left font-medium text-primary" onClick={() => openMode("xem", row.id)}>
                     {row.name}
                   </button>
-                  <p className="text-xs text-muted">{[row.shortName, row.contactName].filter(Boolean).join(" · ")}</p>
+                  {row.contactName ? <p className="text-xs text-muted">{row.contactName}</p> : null}
                 </TableCell>
                 <TableCell className="whitespace-normal">
                   <span className="flex flex-wrap gap-1">
@@ -315,7 +313,6 @@ export function PartnerBoard({
               key={`them-${formKey}`}
               mode="create"
               initial={blank}
-              titles={titles}
               inSheet
               onSaved={saved}
               onClose={() => openMode(null)}
@@ -337,7 +334,6 @@ export function PartnerBoard({
               key={`${detail.id}-${detail.revision}`}
               mode="edit"
               partnerId={detail.id}
-              titles={titles}
               inSheet
               onSaved={saved}
               onClose={() => openMode(null)}
@@ -358,6 +354,8 @@ export function PartnerBoard({
                 note: detail.note,
                 roles: detail.roles,
                 revision: detail.revision,
+                contactName: (detail.contacts.find((item) => item.isPrimary) ?? detail.contacts[0])?.name ?? "",
+                contactPhone: (detail.contacts.find((item) => item.isPrimary) ?? detail.contacts[0])?.phone ?? "",
               }}
             />
           ) : null}
@@ -405,7 +403,6 @@ export function PartnerBoard({
                     ) : null}
                   </div>
                   <section className="grid gap-2 text-sm sm:grid-cols-2">
-                    <p>Mã đối tác: {detail.code}</p>
                     <p>Điện thoại: {detail.phone || "—"}</p>
                     <p>Email: {detail.email || "—"}</p>
                     <p className="sm:col-span-2">Website: {detail.website || "—"}</p>
@@ -445,7 +442,7 @@ export function PartnerBoard({
           <AlertDialogHeader>
             <AlertDialogTitle>Xóa đối tác</AlertDialogTitle>
             <AlertDialogDescription>
-              Xóa {pendingDelete ? `${pendingDelete.code} · ${pendingDelete.name}` : "đối tác này"}? Hồ sơ và người liên hệ sẽ mất khỏi danh mục.
+              Xóa {pendingDelete ? pendingDelete.name : "đối tác này"}? Hồ sơ và người liên hệ sẽ mất khỏi danh mục.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {deleteError ? <p className="mt-2 text-sm text-danger">{deleteError}</p> : null}

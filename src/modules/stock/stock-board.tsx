@@ -1,9 +1,8 @@
 "use client";
 
-import { BookCheck, Filter, Pencil, Plus, Trash2, X } from "lucide-react";
+import { BookCheck, Filter, Pencil, Plus, Trash2, Truck, X } from "lucide-react";
 
-import { Fragment, useEffect, useState } from "react";
-import { DispatchSheet } from "@/modules/stock/dispatch-sheet";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { buttonPrimary, inputClass, panelClass, selectClass } from "@/shared/components/controls";
@@ -22,6 +21,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { callApi } from "@/shared/client/api";
 import { formatStockQty, kgReceiveLabel, stockPlaceLabel, stockPlaces, stockSlipKindLabel, stockSlipKinds, stockSlipStatusLabel } from "@/shared/catalog/stock";
 import { SlipForm, type PartyOption, type SlipDraft } from "@/modules/stock/slip-form";
+import { StockShip } from "@/modules/stock/stock-ship";
+import { StockShipHistory } from "@/modules/stock/stock-ship-history";
 
 type Mode = "them" | "sua" | "xem";
 
@@ -34,18 +35,6 @@ export type SlipRow = {
   partnerName: string;
   projectName: string;
   lineCount: number;
-  when: string;
-};
-
-export type PendingKg = {
-  lineId: string;
-  slipId: string;
-  slipCode: string;
-  code: string;
-  name: string;
-  unit: string;
-  invoiceGrams: number;
-  barCount: number;
   when: string;
 };
 
@@ -81,7 +70,6 @@ function queryOf(search: string, patch: Record<string, string | null>) {
 export function StockBoard({
   view,
   balances,
-  pending,
   slips,
   opened,
   projects,
@@ -100,7 +88,6 @@ export function StockBoard({
 }: {
   view: "ton" | "phieu";
   balances: BalanceRow[];
-  pending: PendingKg[];
   slips: SlipRow[];
   opened: OpenSlip | null;
   projects: PartyOption[];
@@ -124,15 +111,9 @@ export function StockBoard({
   const [error, setError] = useState("");
   const [ask, setAsk] = useState<"ghi" | "xoa" | null>(null);
   const [acting, setActing] = useState(false);
-  const [dispatchOpen, setDispatchOpen] = useState(false);
-  const [sent, setSent] = useState("");
-
-  useEffect(() => {
-    if (!sent) return;
-    const timer = window.setTimeout(() => setSent(""), 2500);
-    return () => window.clearTimeout(timer);
-  }, [sent]);
-
+  const [giao, setGiao] = useState(false);
+  const [lichSuGiao, setLichSuGiao] = useState(false);
+  const [bao, setBao] = useState("");
   function open(next: Mode | null, id = "") {
     setMode(next);
     setOpenId(next ? id : "");
@@ -179,30 +160,18 @@ export function StockBoard({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink">Kho vật tư</h1>
-          <p className="mt-1 text-sm text-muted">Tồn tính từ phiếu. Hàng tới công trình chưa phải đã lắp.</p>
-        </div>
-        {canCreate ? (
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => setDispatchOpen(true)}>Giao đến công trình</Button>
-            <Button type="button" onClick={() => open("them")}><Plus className="size-4" aria-hidden /> Thêm phiếu</Button>
-          </div>
-        ) : null}
-      </div>
-      {sent ? <p role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{sent}</p> : null}
-      <DispatchSheet open={dispatchOpen} projects={projects} onClose={() => setDispatchOpen(false)} onDone={(message) => { setSent(message); router.refresh(); }} />
-      <div className="flex gap-2">
-        <Link href={queryOf("", { muc: null })} className={view === "ton" ? buttonPrimary : "inline-flex h-9 items-center rounded-full border border-line bg-white px-3 text-sm font-medium"}>Tồn kho</Link>
-        <Link href={queryOf("", { muc: "phieu" })} className={view === "phieu" ? buttonPrimary : "inline-flex h-9 items-center rounded-full border border-line bg-white px-3 text-sm font-medium"}>Phiếu xuất nhập</Link>
-      </div>
+      <h1 className="text-2xl font-semibold text-ink">{view === "phieu" ? "Phiếu xuất nhập vật tư" : "Vật tư tồn kho"}</h1>
       {view === "ton" ? (
         <>
-          <form className="flex flex-wrap gap-2" action="/kho">
+          <form className="flex flex-wrap items-center gap-2" action="/kho">
             <input name="q" defaultValue={q} placeholder="Mã, tên vật tư" className={`${inputClass} max-w-sm`} />
-            <select name="cho" defaultValue={place} className={`${selectClass} max-w-[220px]`}>
-              <option value="">Mọi chỗ đang giữ</option>
+            <select
+              name="cho"
+              defaultValue={place}
+              className={`${selectClass} max-w-[220px]`}
+              onChange={(event) => event.currentTarget.form?.requestSubmit()}
+            >
+              <option value="">Tất cả vị trí</option>
               {stockPlaces.filter((item) => item.usable).map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
             </select>
             <label className="inline-flex items-center gap-2 text-sm text-ink">
@@ -210,31 +179,22 @@ export function StockBoard({
               Xem cả đã lắp và hỏng
             </label>
             <button className={buttonPrimary}><Filter className="size-4" aria-hidden /> Lọc</button>
-          </form>
-          {pending.length > 0 ? (
-            <div className="rounded-[18px] border border-line bg-white px-4 py-3">
-              <p className="text-sm font-semibold text-ink">Đang chờ phiếu</p>
-              <ul className="mt-2 space-y-1">
-                {pending.map((item) => (
-                  <li key={item.lineId}>
-                    <button type="button" className="text-left text-sm" onClick={() => open("xem", item.slipId)}>
-                      <span className="font-semibold text-primary">{item.slipCode}</span>
-                      <span className="text-ink"> · {item.code}</span>
-                      <span className="text-muted"> · hóa đơn {formatStockQty(item.invoiceGrams)} kg</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" onClick={() => setLichSuGiao(true)}>Lịch sử giao hàng</Button>
+              {canCreate ? (
+                <Button type="button" onClick={() => { setBao(""); setGiao(true); }}><Truck className="size-4" aria-hidden /> Giao hàng</Button>
+              ) : null}
             </div>
-          ) : null}
+          </form>
+          {bao ? <p className="text-sm font-medium text-primary">{bao}</p> : null}
           <div className={panelClass}>
             <Table>
               <TableHeader>
                 <TableRow className="bg-soft hover:bg-soft">
                   <TableHead>Mã</TableHead>
-                  <TableHead>Tên</TableHead>
-                  <TableHead>Chỗ giữ</TableHead>
-                  <TableHead>ĐVT</TableHead>
+                  <TableHead>Tên vật tư</TableHead>
+                  <TableHead>Vị trí vật tư</TableHead>
+                  <TableHead>Đơn vị tính</TableHead>
                   <TableHead className="text-right">Tồn</TableHead>
                 </TableRow>
               </TableHeader>
@@ -260,7 +220,7 @@ export function StockBoard({
         </>
       ) : (
         <>
-          <form className="flex flex-wrap gap-2" action="/kho">
+          <form className="flex flex-wrap items-center gap-2" action="/kho">
             <input type="hidden" name="muc" value="phieu" />
             <input name="q" defaultValue={q} placeholder="Mã phiếu, số phiếu, công trình" className={`${inputClass} max-w-sm`} />
             <select name="loai" defaultValue={kind} className={`${selectClass} max-w-[180px]`}>
@@ -268,6 +228,9 @@ export function StockBoard({
               {stockSlipKinds.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
             </select>
             <button className={buttonPrimary}><Filter className="size-4" aria-hidden /> Lọc</button>
+            {canCreate ? (
+              <Button type="button" className="ml-auto" onClick={() => open("them")}><Plus className="size-4" aria-hidden /> Thêm phiếu</Button>
+            ) : null}
           </form>
           <div className={panelClass}>
             <Table>
@@ -353,6 +316,16 @@ export function StockBoard({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <StockShip
+        open={giao}
+        onClose={() => setGiao(false)}
+        onDone={(message) => {
+          setGiao(false);
+          setBao(message);
+          router.refresh();
+        }}
+      />
+      <StockShipHistory open={lichSuGiao} onClose={() => setLichSuGiao(false)} />
     </div>
   );
 }

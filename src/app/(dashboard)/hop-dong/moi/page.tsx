@@ -9,7 +9,7 @@ import { ContractCreateForm } from "@/modules/contracts/create-form";
 import { listProjects } from "@/modules/projects/service";
 import { getQuotation } from "@/modules/quotations/service";
 
-export const metadata: Metadata = { title: "Soạn hợp đồng" };
+export const metadata: Metadata = { title: "Tạo hợp đồng" };
 
 export default function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
@@ -37,6 +37,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
     title: string;
   } | null = null;
   let hopDongDaCo: { id: string; code: string } | null = null;
+  let chuaChapThuan = false;
   try {
     projects = await listProjects(user, {});
     customers = await customerOptions(user);
@@ -51,6 +52,8 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
           title: true,
           projectName: true,
           customerName: true,
+          customerStatus: true,
+          internalStatus: true,
           quotationId: true,
           quotation: { select: { code: true, projectId: true } },
         },
@@ -62,6 +65,8 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
           hopDongDaCo = { id: banNay.contractId, code: banNay.contractCode };
         } else if (detail.projectContractId && detail.projectContractCode) {
           hopDongDaCo = { id: detail.projectContractId, code: detail.projectContractCode };
+        } else if (version.internalStatus !== "da_duyet" || version.customerStatus !== "chap_thuan") {
+          chuaChapThuan = true;
         }
         quoteSeed = {
           code: version.quotation.code,
@@ -82,7 +87,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
       </Link>
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-ink">
-          {versionId ? "Soạn hợp đồng" : "Thêm hợp đồng thi công"}
+          {versionId ? "Tạo hợp đồng" : "Thêm hợp đồng thi công"}
         </h1>
         <p className="mt-1 text-sm text-muted">
           {hopDongDaCo
@@ -99,6 +104,10 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
             {hopDongDaCo.code}
           </Link>
           . Mỗi công trình chỉ có một hợp đồng.
+        </p>
+      ) : chuaChapThuan ? (
+        <p className="rounded-[18px] border border-line bg-white p-4 text-sm text-ink shadow-[var(--shadow-card)]">
+          Chỉ tạo hợp đồng khi khách hàng đã chấp thuận báo giá.
         </p>
       ) : (
         <ContractCreateForm

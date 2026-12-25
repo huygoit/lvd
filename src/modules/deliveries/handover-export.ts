@@ -2,7 +2,7 @@ import type { User } from "@/shared/auth/types";
 import { formatStockQty } from "@/shared/catalog/stock";
 import { prisma } from "@/shared/db";
 import { AppError } from "@/shared/errors";
-import { assertOwn } from "@/modules/system/access";
+import { assertAny, assertOwn } from "@/modules/system/access";
 import { thayBienTrongChuoi } from "@/modules/contracts/template-scan";
 import { docFixedTemplateBytes } from "@/modules/settings/fixed-templates";
 import { formatCount } from "@/shared/lib/money";
@@ -47,6 +47,7 @@ export type BanGiaoFormData = {
   nguoi_ky_giao: string;
   nguoi_ky_nhan: string;
   hang: HangBanGiao[];
+  tong_so_luong: string;
 };
 
 function chuoi(value: unknown, duPhong = "") {
@@ -74,32 +75,70 @@ function metTuMm(mm: number) {
  * Đổ dữ liệu biên bản bàn giao vật tư từ phiếu giao hàng.
  * Nguồn mẫu: templates/giao-hang/mau-ban-giao-vat-tu.xlsx
  */
+const projectSelect = {
+  id: true,
+  code: true,
+  name: true,
+  location: true,
+  bidPackage: true,
+  ownerId: true,
+  customer: {
+    select: {
+      name: true,
+      address: true,
+      phone: true,
+      representativeName: true,
+      representativeTitle: true,
+    },
+  },
+} as const;
+
 export async function layDuLieuBienBanBanGiao(user: User, projectId: string, slipId: string): Promise<BanGiaoFormData> {
   const project = await prisma.project.findUnique({
     where: { id: projectId },
-    select: {
-      id: true,
-      code: true,
-      name: true,
-      location: true,
-      bidPackage: true,
-      ownerId: true,
-      customer: {
-        select: {
-          name: true,
-          address: true,
-          phone: true,
-          representativeName: true,
-          representativeTitle: true,
-        },
-      },
-    },
+    select: projectSelect,
   });
   if (!project) throw new AppError("Không tìm thấy công trình.", 404);
   assertOwn(user, "projects.view", "projects.view.assigned", project.ownerId);
+  return dungBienBan(project, slipId, projectId);
+}
 
+/** Biên bản phiếu giao từ kho: có công trình hoặc trả nhà cung cấp. */
+export async function layDuLieuBienBanKho(user: User, slipId: string): Promise<BanGiaoFormData> {
+  assertAny(user, ["inventory.view"]);
   const slip = await prisma.stockSlip.findFirst({
-    where: { id: slipId, projectId, kind: "giao_hang" },
+    where: { id: slipId, kind: "giao_hang", fromKind: "kho" },
+    select: { id: true, projectId: true },
+  });
+  if (!slip) throw new AppError("Không tìm thấy phiếu giao hàng.", 404);
+  const project = slip.projectId
+    ? await prisma.project.findUnique({ where: { id: slip.projectId }, select: projectSelect })
+    : null;
+  if (slip.projectId && !project) throw new AppError("Không tìm thấy công trình.", 404);
+  return dungBienBan(project, slipId, slip.projectId ?? "");
+}
+
+async function dungBienBan(
+  project: {
+    id: string;
+    code: string;
+    name: string;
+    location: string;
+    bidPackage: string;
+    ownerId: string;
+    customer: {
+      name: string;
+      address: string;
+      phone: string;
+      representativeName: string;
+      representativeTitle: string;
+    };
+  } | null,
+  slipId: string,
+  projectId: string,
+): Promise<BanGiaoFormData> {
+  const slip = await prisma.stockSlip.findFirst({
+    where: projectId ? { id: slipId, projectId, kind: "giao_hang" } : { id: slipId, kind: "giao_hang", fromKind: "kho" },
     select: {
       id: true,
       code: true,
@@ -109,9 +148,16 @@ export async function layDuLieuBienBanBanGiao(user: User, projectId: string, sli
       note: true,
       freightAmount: true,
       shipperId: true,
+      shipperName: true,
+      shipperPhone: true,
+      shipperTitle: true,
+      receiverName: true,
+      receiverPhone: true,
+      receiverTitle: true,
       postedAt: true,
       createdAt: true,
       carrier: { select: { name: true, phone: true } },
+      partner: { select: { name: true, address: true, phone: true, representativeName: true, representativeTitle: true } },
       order: { select: { code: true, kind: true } },
       fabricationContract: {
         select: {
@@ -138,6 +184,7 @@ export async function layDuLieuBienBanBanGiao(user: User, projectId: string, sli
         select: {
           documentQty: true,
           receivedQty: true,
+          receiveReason: true,
           lengthMm: true,
           note: true,
           material: { select: { code: true, name: true, groupName: true, stockUnit: true, color: true } },
@@ -187,18 +234,21 @@ export async function layDuLieuBienBanBanGiao(user: User, projectId: string, sli
     if (a.action === "nhan") nguoiNhan = ten;
   }
   // Người giao đã chọn trên phiếu → đại diện bên giao + ký biên bản.
-  const nguoiGiao = chuoi(shipper?.name, nguoiGiaoNhatKy);
-  const chucVuGiao = chuoi(shipper?.position?.name);
+  const nguoiGiao = chuoi(slip.shipperName, chuoi(shipper?.name, nguoiGiaoNhatKy));
+  const chucVuGiao = chuoi(slip.shipperTitle, chuoi(shipper?.position?.name));
+  const dienThoaiGiao = chuoi(slip.shipperPhone, shipper?.phone);
+  // Người nhận đã chọn trên form → đại diện bên nhận + ký biên bản.
+  const nguoiNhanPhieu = chuoi(slip.receiverName);
 
   const toKind = slip.toKind || "cong_trinh";
   const fabPartner = slip.fabricationContract?.partner;
   const contact = fabPartner?.contacts[0];
 
-  let benNhanTen = project.customer.name;
-  let benNhanDiaChi = project.customer.address || project.location || "";
-  let benNhanDaiDien = project.customer.representativeName;
-  let benNhanChucVu = project.customer.representativeTitle;
-  let benNhanDienThoai = project.customer.phone;
+  let benNhanTen = project?.customer.name ?? "";
+  let benNhanDiaChi = project?.customer.address || project?.location || "";
+  let benNhanDaiDien = project?.customer.representativeName ?? "";
+  let benNhanChucVu = project?.customer.representativeTitle ?? "";
+  let benNhanDienThoai = project?.customer.phone ?? "";
 
   if (toKind === "xuong" && fabPartner) {
     benNhanTen = fabPartner.name;
@@ -212,6 +262,24 @@ export async function layDuLieuBienBanBanGiao(user: User, projectId: string, sli
     benNhanDaiDien = chuoi(profile?.representativeName);
     benNhanChucVu = chuoi(profile?.representativeTitle);
     benNhanDienThoai = chuoi(profile?.phone);
+  } else if (toKind === "ncc") {
+    benNhanTen = chuoi(slip.partner?.name);
+    benNhanDiaChi = chuoi(slip.partner?.address);
+    benNhanDaiDien = chuoi(slip.partner?.representativeName);
+    benNhanChucVu = chuoi(slip.partner?.representativeTitle);
+    benNhanDienThoai = chuoi(slip.partner?.phone);
+  } else if (toKind === "cong_trinh" && project) {
+    // Đến công trình: bên nhận là đội thi công, không lấy đại diện khách hàng.
+    benNhanTen = project.name;
+    benNhanDiaChi = project.location || project.customer.address || "";
+    benNhanDaiDien = "";
+    benNhanChucVu = "";
+    benNhanDienThoai = "";
+  }
+  if (nguoiNhanPhieu) {
+    benNhanDaiDien = nguoiNhanPhieu;
+    benNhanChucVu = chuoi(slip.receiverTitle);
+    benNhanDienThoai = chuoi(slip.receiverPhone);
   }
 
   const hangHoaKhac = !slip.order && Boolean(chuoi(slip.note));
@@ -235,13 +303,17 @@ export async function layDuLieuBienBanBanGiao(user: User, projectId: string, sli
     .join(" · ");
 
   const canCu = [
-    slip.order
+    slip.order && project
       ? `Đơn đặt hàng ${slip.order.code} · Công trình ${project.code}`
       : slip.fabricationContract
         ? `Hợp đồng gia công ${slip.fabricationContract.code}${slip.fabricationContract.name ? ` — ${slip.fabricationContract.name}` : ""}`
-        : hangHoaKhac
+        : hangHoaKhac && project
           ? `Phiếu giao hàng hóa vận chuyển ${slip.code} · Công trình ${project.code}`
-          : `Phiếu giao hàng ${slip.code} · Công trình ${project.code}`,
+          : toKind === "ncc"
+            ? `Phiếu trả nhà cung cấp ${slip.code}`
+            : project
+              ? `Phiếu giao hàng ${slip.code} · Công trình ${project.code}`
+              : `Phiếu giao hàng ${slip.code}`,
     dongVanTai,
   ]
     .filter(Boolean)
@@ -285,10 +357,10 @@ export async function layDuLieuBienBanBanGiao(user: User, projectId: string, sli
   // Ghi nhận sai lệch số lượng nhận.
   const saiLechDong = slip.lines
     .filter((d) => slip.status === "da_nhan" && d.receivedQty !== d.documentQty)
-    .map(
-      (d) =>
-        `${d.material.code}: giao ${formatStockQty(d.documentQty)}, nhận ${formatStockQty(d.receivedQty)}`,
-    );
+    .map((d) => {
+      const dong = `${d.material.code}: giao ${formatStockQty(d.documentQty)}, nhận ${formatStockQty(d.receivedQty)}`;
+      return d.receiveReason ? `${dong} — ${d.receiveReason}` : dong;
+    });
   const saiLech = saiLechDong.length
     ? saiLechDong.join("; ")
     : slip.status === "da_nhan"
@@ -306,7 +378,11 @@ export async function layDuLieuBienBanBanGiao(user: User, projectId: string, sli
         .join(" ")
     : [
         chuoi(slip.note) ||
-          `Bên giao bàn giao, bên nhận tiếp nhận vật tư theo phiếu ${slip.code}, phục vụ công trình ${project.name}.`,
+          (toKind === "ncc"
+            ? `Bên giao bàn giao, bên nhận tiếp nhận hàng trả theo phiếu ${slip.code}.`
+            : project
+              ? `Bên giao bàn giao, bên nhận tiếp nhận vật tư theo phiếu ${slip.code}, phục vụ công trình ${project.name}.`
+              : `Bên giao bàn giao, bên nhận tiếp nhận vật tư theo phiếu ${slip.code}.`),
         dongVanTai ? `${dongVanTai}.` : "",
       ]
         .filter(Boolean)
@@ -314,7 +390,7 @@ export async function layDuLieuBienBanBanGiao(user: User, projectId: string, sli
 
   return {
     slipId: slip.id,
-    projectId: project.id,
+    projectId: project?.id ?? "",
     fileStem: `${slip.code}-bien-ban-ban-giao`.replace(/[^\w.-]+/g, "_"),
     ben_giao_ten: chuoi(profile?.name, "CÔNG TY TNHH LIÊN VIỆT DOOR"),
     loai_vat_tu: loaiVatTu,
@@ -323,27 +399,28 @@ export async function layDuLieuBienBanBanGiao(user: User, projectId: string, sli
     ben_giao_dia_chi: chuoi(profile?.address || profile?.contactAddress, "…………………………"),
     // Đại diện bên giao = người giao trên phiếu.
     // Chức vụ lấy từ chức danh nhân viên đó — không fallback Giám đốc hồ sơ công ty.
-    ben_giao_dai_dien: chuoi(nguoiGiao || profile?.representativeName, "…………………………"),
-    ben_giao_chuc_vu: chuoi(
-      shipper ? chucVuGiao : chucVuGiao || profile?.representativeTitle,
-      "…………………………",
-    ),
-    ben_giao_dien_thoai: chuoi(shipper?.phone || profile?.phone, "…………………………"),
+    ben_giao_dai_dien: chuoi(nguoiGiao, "…………………………"),
+    ben_giao_chuc_vu: chuoi(chucVuGiao, "…………………………"),
+    ben_giao_dien_thoai: chuoi(dienThoaiGiao, "…………………………"),
     ben_nhan_ten: chuoi(benNhanTen, "…………………………"),
     ben_nhan_dia_chi: chuoi(benNhanDiaChi, "…………………………"),
-    ben_nhan_dai_dien: chuoi(benNhanDaiDien || nguoiNhan, "…………………………"),
+    ben_nhan_dai_dien: chuoi(nguoiNhanPhieu || benNhanDaiDien || nguoiNhan, "…………………………"),
     ben_nhan_chuc_vu: chuoi(benNhanChucVu, "…………………………"),
     ben_nhan_dien_thoai: chuoi(benNhanDienThoai, "…………………………"),
     can_cu: canCu,
-    cong_trinh: [project.name, project.location].filter(Boolean).join(" — ") || project.code,
-    goi_thau: chuoi(project.bidPackage, "…………………………"),
+    cong_trinh: project ? [project.name, project.location].filter(Boolean).join(" — ") || project.code : "…………………………",
+    goi_thau: chuoi(project?.bidPackage, "…………………………"),
     noi_dung_ban_giao: noiDung,
     sai_lech: saiLech,
     so_ban: "02",
     so_ban_moi_ben: "01",
-    nguoi_ky_giao: chuoi(nguoiGiao || profile?.representativeName, "…………………………"),
-    nguoi_ky_nhan: chuoi(nguoiNhan || benNhanDaiDien, "…………………………"),
+    nguoi_ky_giao: chuoi(nguoiGiao, "…………………………"),
+    nguoi_ky_nhan: chuoi(nguoiNhanPhieu || nguoiNhan || benNhanDaiDien, "…………………………"),
     hang,
+    // Cộng số lượng các dòng, không đếm số dòng.
+    tong_so_luong: hangHoaKhac && slip.lines.length === 0
+      ? "1"
+      : formatStockQty(slip.lines.reduce((tong, dong) => tong + dong.documentQty, 0)),
   };
 }
 
@@ -451,7 +528,7 @@ export async function xuatExcelBienBanBanGiao(user: User, projectId: string, sli
     });
   }
   const hangTong = hangNeo + 1 + Math.max(data.hang.length, 1);
-  ghiHang(hangTong, ["", "", "TỔNG CỘNG (số dòng)", "", String(data.hang.length), "", "", ""], true);
+  ghiHang(hangTong, ["", "", "TỔNG CỘNG", "", data.tong_so_luong, "", "", ""], true);
 
   const out = Buffer.from(await wb.xlsx.writeBuffer());
   return { bytes: out, fileName: `${data.fileStem}.xlsx`, data };

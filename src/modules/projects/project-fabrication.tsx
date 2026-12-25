@@ -71,6 +71,7 @@ type DeliveryLine = {
   lengthMm: number;
   documentQty: number;
   receivedQty: number;
+  receiveReason: string;
 };
 
 type Delivery = {
@@ -823,7 +824,7 @@ export function ProjectFabrication({
                                       title="Tải biên bản bàn giao PDF"
                                     >
                                       <FileDown className="size-3.5" aria-hidden />
-                                      Tải biên bản bàn giao
+                                      Tải biên bản
                                     </Link>
                                   </Button>
                                 </div>
@@ -856,6 +857,9 @@ export function ProjectFabrication({
                                                   <span className="mt-0.5 block text-xs text-muted">
                                                     Dài {(Math.round(dong.lengthMm / 10) / 100).toString().replace(".", ",")} m
                                                   </span>
+                                                ) : null}
+                                                {phieu.status === "da_nhan" && dong.receivedQty < dong.documentQty && dong.receiveReason ? (
+                                                  <span className="mt-0.5 block text-xs text-amber-800">Lý do nhận thiếu: {dong.receiveReason}</span>
                                                 ) : null}
                                               </td>
                                               <td className="px-2 py-2 align-top text-muted">{dong.groupName || "—"}</td>

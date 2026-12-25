@@ -36,6 +36,20 @@ export function PartnerContactPanel({
     event.preventDefault();
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form).entries());
+    if (!String(data.name ?? "").trim()) {
+      setError("Nhập họ tên người liên hệ.");
+      return;
+    }
+    const phone = String(data.phone ?? "").replace(/\D/g, "");
+    if (phone && phone.length !== 10) {
+      setError("Điện thoại cần đúng 10 chữ số.");
+      return;
+    }
+    const email = String(data.email ?? "").trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("Email không đúng định dạng.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -83,13 +97,23 @@ export function PartnerContactPanel({
           </li>
         ))}
       </ul>
-      <form onSubmit={onSubmit} className="mt-3 grid gap-3 sm:grid-cols-2">
-        <Field label="Họ tên">
+      <form noValidate onSubmit={onSubmit} className="mt-3 grid gap-3 sm:grid-cols-2">
+        <Field label="Họ tên" required>
           <input name="name" className={inputClass} required placeholder="Nguyễn Văn A" />
         </Field>
         <JobTitleField name="title" label="Chức danh" titles={titles} />
         <Field label="Điện thoại">
-          <input name="phone" className={inputClass} inputMode="tel" />
+          <input
+            name="phone"
+            className={inputClass}
+            inputMode="numeric"
+            maxLength={10}
+            placeholder="10 chữ số"
+            onInput={(event) => {
+              const input = event.currentTarget;
+              input.value = input.value.replace(/\D/g, "").slice(0, 10);
+            }}
+          />
         </Field>
         <Field label="Email">
           <input name="email" type="email" className={inputClass} />

@@ -15,6 +15,7 @@ import type { HangMucActions } from "@/modules/projects/project-items";
 import type { QuyetToanActions } from "@/modules/projects/project-settlement";
 import { ProjectForm, type ProjectDraft } from "@/modules/projects/project-form";
 import { dateLabel, ProjectOverview } from "@/modules/projects/project-overview";
+import type { TeamActions } from "@/modules/projects/project-team";
 import { ProjectProgress } from "@/modules/projects/project-progress";
 
 type Row = {
@@ -121,11 +122,13 @@ export function ProjectBoard({
   const [formKey, setFormKey] = useState(0);
   const [hangMuc, setHangMuc] = useState(false);
   const [quyetToan, setQuyetToan] = useState(false);
+  const [team, setTeam] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Row | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
   const addLineRef = useRef<HangMucActions | null>(null);
   const quyetToanRef = useRef<QuyetToanActions | null>(null);
+  const teamRef = useRef<TeamActions | null>(null);
 
   // Đồng bộ lại khi điều hướng từ trang khác, vì state chỉ khởi tạo lúc gắn lần đầu.
   useEffect(() => {
@@ -373,8 +376,10 @@ export function ProjectBoard({
                     canEditPayment={canEditPayment}
                     onHangMuc={setHangMuc}
                     onQuyetToan={setQuyetToan}
+                    onTeam={setTeam}
                     addLineRef={addLineRef}
                     quyetToanRef={quyetToanRef}
+                    teamRef={teamRef}
                   />
                 ) : targetId ? (
                   <p className="text-sm text-muted">Không thấy công trình trên trang này.</p>
@@ -389,6 +394,16 @@ export function ProjectBoard({
                       </Button>
                       <Button type="button" variant="outline" onClick={() => addLineRef.current?.add()}>
                         <Plus className="size-4" aria-hidden /> Thêm dòng
+                      </Button>
+                    </>
+                  ) : null}
+                  {team && canEdit ? (
+                    <>
+                      <Button type="button" variant="outline" onClick={() => teamRef.current?.addStaff()}>
+                        <Plus className="size-4" aria-hidden /> Thêm thành viên
+                      </Button>
+                      <Button type="button" variant="outline" onClick={() => teamRef.current?.addKhoan()}>
+                        <Plus className="size-4" aria-hidden /> Thêm đội khoán
                       </Button>
                     </>
                   ) : null}
@@ -439,6 +454,11 @@ export function ProjectBoard({
                         <FileSpreadsheet className="size-4" aria-hidden /> Thêm hạng mục theo PLHĐ
                       </Button>
                     </>
+                  ) : null}
+                  {team && canEdit ? (
+                    <Button type="button" disabled={teamRef.current?.busy} onClick={() => teamRef.current?.save()}>
+                      <Save className="size-4" aria-hidden /> {teamRef.current?.busy ? "Đang lưu…" : "Lưu team"}
+                    </Button>
                   ) : null}
                   {quyetToan && canEdit ? (
                     <>

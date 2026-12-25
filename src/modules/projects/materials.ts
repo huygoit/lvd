@@ -132,7 +132,8 @@ export async function listProjectMaterials(user: User, projectId: string) {
   }
 
   const materials = stock.materials.map((row) => {
-    const supplierQty = conONcc(row.materialId);
+    // Cột Ở nhà cung cấp lấy tồn còn nằm tại nhà cung cấp trên sổ kho.
+    const supplierQty = row.ncc;
     const xuongQty = receivedXuong.get(row.materialId) ?? 0;
     return {
       ...row,
@@ -163,6 +164,7 @@ export async function listProjectMaterials(user: User, projectId: string) {
       ordered: 0,
       made: 0,
       held: 0,
+      ncc: 0,
       shipping: 0,
       mismatch: false,
       slips: [],

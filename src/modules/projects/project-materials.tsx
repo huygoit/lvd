@@ -159,6 +159,7 @@ export function ProjectMaterials({ projectId }: { projectId: string }) {
                   <th className="px-4 py-2 font-medium">Đvt</th>
                   <th className="px-4 py-2 text-right font-medium">Tổng số lượng</th>
                   <th className="px-4 py-2 text-right font-medium">Ở nhà cung cấp</th>
+                  <th className="px-4 py-2 text-right font-medium">Đang giao</th>
                   <th className="px-4 py-2 text-right font-medium">Ở nhà xưởng</th>
                   <th className="px-4 py-2 text-right font-medium">Ở công trình</th>
                   <th className="px-4 py-2 text-right font-medium">Ở nhà kho</th>
@@ -168,12 +169,12 @@ export function ProjectMaterials({ projectId }: { projectId: string }) {
               <tbody>
                 {view.materials.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-4 py-10 text-center text-muted">Chưa có vật tư nào ghi nhận cho công trình này.</td>
+                    <td colSpan={10} className="px-4 py-10 text-center text-muted">Chưa có vật tư nào ghi nhận cho công trình này.</td>
                   </tr>
                 ) : null}
                 {view.materials.length > 0 && rows.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-4 py-10 text-center text-muted">Không có mã nào trong nhóm này.</td>
+                    <td colSpan={10} className="px-4 py-10 text-center text-muted">Không có mã nào trong nhóm này.</td>
                   </tr>
                 ) : null}
                 {rows.map((row) => {
@@ -221,6 +222,7 @@ function FragmentRow({ row, open, onToggle }: { row: MaterialRow; open: boolean;
         <td className="px-4 py-3 align-top text-muted">{row.unit}</td>
         <td className="px-4 py-3 align-top text-right font-medium tabular-nums text-ink">{qtyText(row.orderQty)}</td>
         <td className="px-4 py-3 align-top text-right tabular-nums text-ink">{qtyText(row.supplierQty)}</td>
+        <td className="px-4 py-3 align-top text-right tabular-nums text-ink">{qtyText(row.transitQty || row.shipping)}</td>
         <td className="px-4 py-3 align-top text-right tabular-nums text-ink">{qtyText(row.xuongQty)}</td>
         <td className="px-4 py-3 align-top text-right font-medium tabular-nums text-ink">{qtyText(row.site)}</td>
         <td className="px-4 py-3 align-top text-right tabular-nums text-ink">{qtyText(row.khoQty)}</td>
@@ -228,7 +230,7 @@ function FragmentRow({ row, open, onToggle }: { row: MaterialRow; open: boolean;
       </tr>
       {open ? (
         <tr className="border-b border-line bg-soft/70">
-          <td colSpan={9} className="space-y-3 px-4 py-3">
+          <td colSpan={10} className="space-y-3 px-4 py-3">
             {row.orders.length ? (
               <div>
                 <p className="mb-2 text-xs font-semibold text-muted">Đơn đã lưu</p>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, FileSignature, GripVertical, Mail, MessageCircle, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
+import { Copy, FileSignature, GripVertical, Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
 
 import { Fragment, useEffect, useMemo, useRef, useState, type PointerEvent as SuKienChuot } from "react";
 import Link from "next/link";
@@ -156,31 +156,14 @@ type Flags = {
   requestChange: boolean;
   deliver: boolean;
   respond: boolean;
-  /** Đã duyệt, chưa có HĐ — hiện nút Soạn hợp đồng. */
+  /** Đã duyệt, chưa có HĐ — hiện nút Tạo hợp đồng. */
   createContract: boolean;
+  /** Khách đã chấp thuận — mới bật nút Tạo hợp đồng. */
+  createContractReady: boolean;
   version: boolean;
   copy: boolean;
   exception: boolean;
 };
-
-function zaloPhones(raw: string) {
-  let digits = raw.replace(/\D/g, "");
-  if (!digits) return { local: "", intl: "" };
-  if (digits.startsWith("84") && digits.length >= 11) return { local: `0${digits.slice(2)}`, intl: digits };
-  if (digits.startsWith("0")) return { local: digits, intl: `84${digits.slice(1)}` };
-  if (digits.length === 9) return { local: `0${digits}`, intl: `84${digits}` };
-  return { local: digits, intl: digits };
-}
-
-function clickHref(href: string) {
-  const link = document.createElement("a");
-  link.href = href;
-  link.rel = "noopener noreferrer";
-  link.style.display = "none";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-}
 
 function blankPhuKien(soLuongCua = "1"): PhuKienDong {
   return {
@@ -354,8 +337,6 @@ export function QuoteEditor({
   quoteId,
   code,
   customerName,
-  customerPhone = "",
-  customerEmail = "",
   projectName,
   version,
   versions,
@@ -368,8 +349,6 @@ export function QuoteEditor({
   quoteId: string;
   code: string;
   customerName: string;
-  customerPhone?: string;
-  customerEmail?: string;
   projectName: string;
   version: EditorVersion;
   versions: { id: string; number: number }[];
@@ -793,23 +772,6 @@ export function QuoteEditor({
     }
   }
 
-  async function guiZaloNhanh() {
-    const { local, intl } = zaloPhones(customerPhone);
-    if (intl) {
-      clickHref(`zalo://conversation?phone=${intl}`);
-      window.setTimeout(() => clickHref(`https://zalo.me/${local}`), 900);
-    } else {
-      clickHref("zalo://");
-    }
-    await act("gui-khach", { recipientName: customerName || "Khách hàng", channel: "zalo" });
-  }
-
-  async function guiEmailNhanh() {
-    const subject = encodeURIComponent(`Báo giá ${code} — ${customerName}`);
-    clickHref(customerEmail.trim() ? `mailto:${customerEmail.trim()}?subject=${subject}` : `mailto:?subject=${subject}`);
-    await act("gui-khach", { recipientName: customerName || "Khách hàng", channel: "email" });
-  }
-
   async function saveOnly() {
     setBusy(true);
     setError("");
@@ -865,25 +827,23 @@ export function QuoteEditor({
           Rút về nháp
         </button>
       ) : null}
-      {flags.deliver ? (
-        <>
-          <button type="button" className={buttonGhost} disabled={busy} onClick={() => void guiZaloNhanh()}>
-            <MessageCircle className="size-4" aria-hidden /> Gửi Zalo
-          </button>
-          <button type="button" className={buttonGhost} disabled={busy} onClick={() => void guiEmailNhanh()}>
-            <Mail className="size-4" aria-hidden /> Gửi email
-          </button>
-        </>
-      ) : null}
       {flags.respond ? (
         <button type="button" className={buttonGhost} disabled={busy} onClick={() => setPanel("phan-hoi")}>
-          Ghi nhận phản hồi
+          Khách hàng phản hồi
         </button>
       ) : null}
       {flags.createContract ? (
-        <button type="button" className={buttonPrimary} onClick={() => setMoTaoHd(true)}>
-          <FileSignature className="size-4" aria-hidden /> Soạn hợp đồng
-        </button>
+        // disabled:pointer-events-none nên bọc span để vẫn hiện chú thích khi nút tắt.
+        <span title={flags.createContractReady ? undefined : "Chỉ tạo hợp đồng khi khách hàng đã chấp thuận."}>
+          <button
+            type="button"
+            className={buttonPrimary}
+            disabled={!flags.createContractReady}
+            onClick={() => setMoTaoHd(true)}
+          >
+            <FileSignature className="size-4" aria-hidden /> Tạo hợp đồng
+          </button>
+        </span>
       ) : null}
       <Link
         href={`/in/bao-gia/${quoteId}?v=${version.id}`}

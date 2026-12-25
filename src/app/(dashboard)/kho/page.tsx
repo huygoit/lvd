@@ -5,9 +5,13 @@ import { requireUser } from "@/shared/auth/session";
 import { rethrowPage } from "@/shared/page";
 import { isStockSlipKind } from "@/shared/catalog/stock";
 import { StockBoard } from "@/modules/stock/stock-board";
-import { getSlip, listBalances, listPendingKg, listSlips, listStockOptions } from "@/modules/stock/service";
+import { getSlip, listBalances, listSlips, listStockOptions } from "@/modules/stock/service";
 
-export const metadata: Metadata = { title: "Kho vật tư" };
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
+  const query = await searchParams;
+  const muc = Array.isArray(query.muc) ? query.muc[0] : query.muc;
+  return { title: muc === "phieu" ? "Phiếu xuất nhập vật tư" : "Vật tư tồn kho" };
+}
 
 export default function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
@@ -36,11 +40,10 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
   const canUpdate = hasCapability(user, "inventory.update") || canCreate;
   const initialMode = mo === "them" && canCreate ? "them" : (mo === "sua" && canUpdate && hoSo) || (mo === "xem" && hoSo) ? mo : null;
   try {
-    const [options, balances, slips, pending] = await Promise.all([
+    const [options, balances, slips] = await Promise.all([
       listStockOptions(user),
       listBalances(user, { q: view === "ton" ? q : "", place, includeClosed }),
       listSlips(user, { q: view === "phieu" ? q : "", kind: isStockSlipKind(kind) ? kind : "", page }),
-      listPendingKg(user),
     ]);
     const opened = hoSo && initialMode && initialMode !== "them" ? await getSlip(user, hoSo) : null;
     const pages = Math.max(1, Math.ceil(slips.total / slips.pageSize));
@@ -48,7 +51,6 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
       <StockBoard
         view={view}
         balances={balances.rows}
-        pending={pending}
         slips={slips.rows}
         opened={opened}
         projects={options.projects}

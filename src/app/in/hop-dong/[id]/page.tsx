@@ -77,7 +77,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
           }
         }
       `}</style>
-      <ContractPrintFooter backHref={`/hop-dong/${contract.id}`} />
+      <ContractPrintFooter backHref="/hop-dong" />
       <div className="hd-giay rounded-sm border border-[#ddd6c8] px-8 py-10 sm:px-12 sm:py-12">
         <p className="no-print mb-4 text-center text-[11px] text-[#78716c]">
           Mẫu: {mau.active?.name || "—"} · {contract.code}

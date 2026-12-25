@@ -69,6 +69,8 @@ export async function PATCH(request: Request, context: Context) {
       note: String(body.note ?? ""),
       roles: body.roles,
       revision: Number(body.revision),
+      contactName: String(body.contactName ?? ""),
+      contactPhone: String(body.contactPhone ?? ""),
     });
   });
 }

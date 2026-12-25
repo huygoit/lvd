@@ -658,12 +658,31 @@ export async function withdrawVersion(user: User, quotationId: string, versionId
 
 export async function approveVersion(user: User, quotationId: string, versionId: string, revision: number) {
   assertAny(user, ["quotations.approve"]);
-  await assertQuote(user, quotationId);
-  const version = await prisma.quotationVersion.findFirst({ where: { id: versionId, quotationId } });
-  if (!version) throw new AppError("Không tìm thấy phiên bản.", 404);
+  const quote = await assertQuote(user, quotationId);
   // Cho phép người lập tự duyệt nếu có quyền — công ty nhỏ thường Admin vừa lập vừa duyệt.
-  await move(user, quotationId, versionId, revision, ["cho_duyet"], "da_duyet", "duyet", "Đã duyệt nội bộ");
-  await prisma.attachment.updateMany({ where: { entityType: "phien_ban", entityId: versionId }, data: { locked: true } });
+  await prisma.$transaction(async (tx) => {
+    const current = await tx.quotationVersion.findFirst({ where: { id: versionId, quotationId } });
+    if (!current || current.internalStatus !== "cho_duyet") throw new AppError("Trạng thái hiện tại không cho phép thao tác này.", 400);
+    if (current.revision !== revision) throw new AppError("Phiên bản vừa được người khác cập nhật. Hãy tải lại.", 409);
+    const saved = await tx.quotationVersion.updateMany({
+      where: { id: versionId, revision },
+      data: { internalStatus: "da_duyet", revision: { increment: 1 } },
+    });
+    if (saved.count === 0) throw new AppError("Phiên bản vừa được người khác cập nhật. Hãy tải lại.", 409);
+    await tx.quotationApproval.create({ data: { versionId, action: "duyet", actorId: user.id, reason: "Đã duyệt nội bộ" } });
+    await writeAudit(tx, user.id, "duyet", "bao_gia", quotationId, "Đã duyệt nội bộ");
+    await tx.attachment.updateMany({ where: { entityType: "phien_ban", entityId: versionId }, data: { locked: true } });
+    // Người lập cần thấy trên chuông để gửi khách và làm các bước tiếp, kể cả khi tự duyệt.
+    await tx.notice.create({
+      data: {
+        userId: current.authorId,
+        title: "Báo giá đã được duyệt",
+        body: `${quote.code} · ${quote.customer.name}\n${quote.project.name}`,
+        href: `/bao-gia?mo=sua&id=${quotationId}&v=${versionId}`,
+        kind: "bao_gia",
+      },
+    });
+  });
 }
 
 export async function requestChange(user: User, quotationId: string, versionId: string, revision: number, reason: string) {
@@ -905,6 +924,7 @@ export async function acceptAndCreateContract(
     hasCapability(user, "contracts.create");
   if (!duocPhep) throw new AppError("Bạn không có quyền lập hợp đồng từ báo giá này.", 403);
   if (version.contract) return prisma.contract.findUniqueOrThrow({ where: { id: version.contract.id } });
+  if (version.customerStatus !== "chap_thuan") throw new AppError("Chỉ lập hợp đồng khi khách hàng đã chấp thuận.", 400);
 
   const { createFromQuotation } = await import("@/modules/contracts/service");
   return createFromQuotation(user, versionId, { kind }, now);
@@ -940,9 +960,8 @@ export async function recordResponse(
   if (!isYmd(input.occurredOn)) throw new AppError("Ngày phản hồi không hợp lệ.", 400);
   const allowed = ["dang_thuong_luong", "chap_thuan", "tu_choi"];
   if (!allowed.includes(input.status)) throw new AppError("Trạng thái phản hồi không hợp lệ.", 400);
-  const version = await prisma.quotationVersion.findFirst({ where: { id: versionId, quotationId }, include: { deliveries: true } });
+  const version = await prisma.quotationVersion.findFirst({ where: { id: versionId, quotationId } });
   if (!version || version.internalStatus !== "da_duyet") throw new AppError("Chỉ ghi phản hồi trên phiên bản đã duyệt.", 400);
-  if (version.deliveries.length === 0) throw new AppError("Hãy ghi nhận đã gửi trước khi ghi phản hồi.", 400);
   if (input.status === "chap_thuan") {
     if (version.validUntil < input.occurredOn) {
       if (!(input.ngoaiLe && text(input.note).length >= 10 && hasCapability(user, "quotations.approve"))) {
